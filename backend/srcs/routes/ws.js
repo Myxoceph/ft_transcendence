@@ -1,5 +1,7 @@
 import jwt from 'jsonwebtoken';
 
+const connectedUsers = new Map();
+
 export default async function wsRoutes(fastify) {
 fastify.get(
 	'/ws',
@@ -19,6 +21,14 @@ fastify.get(
 	},
 	(connection, req) => {
 	const socket = connection.socket;
+	const userId = req.user.id;
+
+	if (connectedUsers.has(userId)) {
+		const oldSocket = connectedUsers.get(userId);
+		oldSocket.close(4001, 'Duplicate connection');
+	}
+
+	connectedUsers.set(userId, socket);
 
 	socket.send(JSON.stringify({
 		type: 'welcome',
@@ -27,6 +37,11 @@ fastify.get(
 
 	socket.on('message', (msg) => {
 		socket.send(JSON.stringify({ echo: msg.toString() }));
+	});
+
+	socket.on('close', () => {
+		connectedUsers.delete(userId);
+		console.log(`User ${userId} disconnected`);
 	});
 	}
 );
