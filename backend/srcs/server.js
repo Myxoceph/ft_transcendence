@@ -3,6 +3,8 @@ import 'dotenv/config';
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import wsRoutes from './routes/ws.js';
+import './db/migrate.js';
+
 
 import authRoutes from './routes/auth.js';
 import protectedRoutes from './routes/protected.js';

@@ -1,3 +1,16 @@
 node_modules
+package-lock.json
+
 .env
+.env.local
+.env.*.local
+
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.db-shm
+*.db-wal
+
+# DO NOT FORGET TO REMOVE FRONTEND HERE FOR LATER
 frontend
