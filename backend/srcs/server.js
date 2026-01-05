@@ -1,6 +1,8 @@
 import Fastify from 'fastify';
 import 'dotenv/config';
 import cors from '@fastify/cors';
+import websocket from '@fastify/websocket';
+import wsRoutes from './routes/ws.js';
 
 import authRoutes from './routes/auth.js';
 import protectedRoutes from './routes/protected.js';
@@ -8,10 +10,12 @@ import protectedRoutes from './routes/protected.js';
 const fastify = Fastify({ logger: true });
 
 await fastify.register(cors, {
-origin: 'http://localhost:3000',
-credentials: true,
+	origin: 'http://localhost:3000',
+	credentials: true,
 });
 
+await fastify.register(websocket);
+await fastify.register(wsRoutes);
 await fastify.register(authRoutes);
 await fastify.register(protectedRoutes);
 

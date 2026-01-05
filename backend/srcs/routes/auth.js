@@ -1,3 +1,5 @@
+import jwt from 'jsonwebtoken';
+
 export default async function authRoutes(fastify) {
 fastify.post('/login', {
 	schema: {
@@ -19,6 +21,12 @@ fastify.post('/login', {
 	throw new Error('Invalid credentials');
 	}
 
-	return { token: process.env.FAKE_TOKEN };
+	const token = jwt.sign(
+	{ id: 1, email },
+	process.env.JWT_SECRET,
+	{ expiresIn: '1h' }
+	);
+
+	return { token };
 });
 }
