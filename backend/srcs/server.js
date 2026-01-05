@@ -2,27 +2,17 @@ import Fastify from 'fastify';
 import 'dotenv/config';
 import cors from '@fastify/cors';
 
+import authRoutes from './routes/auth.js';
+import protectedRoutes from './routes/protected.js';
 
-const fastify = Fastify({
-	logger: true,
-});
+const fastify = Fastify({ logger: true });
 
 await fastify.register(cors, {
 origin: 'http://localhost:3000',
 credentials: true,
 });
 
-fastify.get('/health', async () => {
-return { status: 'ok' };
-});
+await fastify.register(authRoutes);
+await fastify.register(protectedRoutes);
 
-const start = async () => {
-try {
-	await fastify.listen({ port: 4000, host: '0.0.0.0' });
-} catch (err) {
-	fastify.log.error(err);
-	process.exit(1);
-}
-};
-
-start();
+await fastify.listen({ port: 4000, host: '0.0.0.0' });
