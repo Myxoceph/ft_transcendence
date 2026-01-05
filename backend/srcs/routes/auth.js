@@ -1,6 +1,42 @@
 import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
+import { createUser, getUserByEmail } from '../db/users.js';
 
 export default async function authRoutes(fastify) {
+
+fastify.post('/register', {
+	schema: {
+	body: {
+		type: 'object',
+		required: ['email', 'password'],
+		additionalProperties: false,
+		properties: {
+		email: { type: 'string', format: 'email' },
+		password: { type: 'string', minLength: 8 }
+		}
+	}
+	}
+}, async (request, reply) => {
+	const { email, password } = request.body;
+
+	const existing = getUserByEmail(email);
+	if (existing) {
+	reply.code(409);
+	return { error: 'User already exists' };
+	}
+
+	const hash = await bcrypt.hash(password, 10);
+	const result = createUser(email, hash);
+
+	const token = jwt.sign(
+	{ id: result.lastInsertRowid, email },
+	process.env.JWT_SECRET,
+	{ expiresIn: '1h' }
+	);
+
+	return { token };
+});
+
 fastify.post('/login', {
 	schema: {
 	body: {
@@ -16,13 +52,20 @@ fastify.post('/login', {
 }, async (request, reply) => {
 	const { email, password } = request.body;
 
-	if (email !== 'test@test.com' || password !== '12345678') {
+	const user = getUserByEmail(email);
+	if (!user) {
 	reply.code(401);
-	throw new Error('Invalid credentials');
+	return { error: 'Invalid credentials' };
+	}
+
+	const ok = await bcrypt.compare(password, user.password_hash);
+	if (!ok) {
+	reply.code(401);
+	return { error: 'Invalid credentials' };
 	}
 
 	const token = jwt.sign(
-	{ id: 1, email },
+	{ id: user.id, email: user.email },
 	process.env.JWT_SECRET,
 	{ expiresIn: '1h' }
 	);
