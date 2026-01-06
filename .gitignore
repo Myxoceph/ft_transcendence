@@ -13,5 +13,8 @@ package-lock.json
 *.db-wal
 .DS_Store
 
+.eslintcache
+.prettierignore
+
 # DO NOT FORGET TO REMOVE FRONTEND HERE FOR LATER
 frontend
