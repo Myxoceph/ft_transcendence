@@ -16,6 +16,16 @@ return db.prepare(`
 
 export function getUserById(id) {
 return db.prepare(`
-	SELECT id, email, created_at FROM users WHERE id = ?
+	SELECT id, email, created_at
+	FROM users
+	WHERE id = ?
 `).get(id);
+}
+
+export function getAllUsers() {
+return db.prepare(`
+	SELECT id, email, created_at
+	FROM users
+	ORDER BY created_at DESC
+`).all();
 }
