@@ -27,8 +27,13 @@ export default async function authRoutes(fastify) {
 				return { error: 'User already exists' };
 			}
 
-			const hash = await bcrypt.hash(password, 10);
-			const result = createUser(email, hash);
+			const passwordHash = await bcrypt.hash(password, 10);
+
+			const result = createUser({
+				email,
+				passwordHash,
+				username: email.split('@')[0],
+			});
 
 			const token = jwt.sign({ id: result.lastInsertRowid, email }, process.env.JWT_SECRET, {
 				expiresIn: '1h',
