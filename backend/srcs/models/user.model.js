@@ -1,0 +1,40 @@
+import { db } from '../db/index.js';
+
+export function createUser({ email, passwordHash, username }) {
+	const stmt = db.prepare(`
+		INSERT INTO users (email, password_hash, username)
+		VALUES (?, ?, ?)
+	`);
+	return stmt.run(email, passwordHash, username);
+}
+
+export function getUserByEmail(email) {
+	return db
+		.prepare(
+			`
+		SELECT * FROM users WHERE email = ?
+	`
+		)
+		.get(email);
+}
+
+export function getUserById(id) {
+	return db
+		.prepare(
+			`
+		SELECT id, email, username, avatar_url, status, created_at
+		FROM users WHERE id = ?
+	`
+		)
+		.get(id);
+}
+
+export function updateUserStatus(id, status) {
+	return db
+		.prepare(
+			`
+		UPDATE users SET status = ? WHERE id = ?
+	`
+		)
+		.run(status, id);
+}
