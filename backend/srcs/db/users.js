@@ -22,7 +22,7 @@ export function getUserById(id) {
 	return db
 		.prepare(
 			`
-	SELECT id, email, created_at
+	SELECT id, email, username, avatar_url, two_fa_enabled, status, created_at
 	FROM users
 	WHERE id = ?
 `
@@ -40,4 +40,38 @@ export function getAllUsers() {
 `
 		)
 		.all();
+}
+
+export function updateUsername(id, username) {
+	return db
+		.prepare(
+			`
+	UPDATE users
+	SET username = ?
+	WHERE id = ?
+`
+		)
+		.run(username, id);
+}
+
+export function getUserByUsername(username) {
+	return db
+		.prepare(
+			`
+	SELECT * FROM users WHERE username = ?
+`
+		)
+		.get(username);
+}
+
+export function updateUserAvatar(id, avatarUrl) {
+	return db
+		.prepare(
+			`
+	UPDATE users
+	SET avatar_url = ?
+	WHERE id = ?
+`
+		)
+		.run(avatarUrl, id);
 }

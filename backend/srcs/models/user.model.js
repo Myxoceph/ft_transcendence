@@ -38,3 +38,23 @@ export function updateUserStatus(id, status) {
 		)
 		.run(status, id);
 }
+
+export function updateUsername(id, username) {
+	return db
+		.prepare(
+			`
+		UPDATE users SET username = ? WHERE id = ?
+	`
+		)
+		.run(username, id);
+}
+
+export function getUserByUsername(username) {
+	return db
+		.prepare(
+			`
+		SELECT * FROM users WHERE username = ?
+	`
+		)
+		.get(username);
+}

@@ -32,7 +32,7 @@ export default async function authRoutes(fastify) {
 			const result = createUser({
 				email,
 				passwordHash,
-				username: email.split('@')[0],
+				username: null,
 			});
 
 			const token = jwt.sign({ id: result.lastInsertRowid, email }, process.env.JWT_SECRET, {
