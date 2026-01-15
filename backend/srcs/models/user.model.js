@@ -1,11 +1,11 @@
 import { db } from '../db/index.js';
 
-export function createUser({ email, passwordHash, username }) {
+export function createUser({ email, passwordHash, username, avatarUrl = null }) {
 	const stmt = db.prepare(`
-		INSERT INTO users (email, password_hash, username)
-		VALUES (?, ?, ?)
+		INSERT INTO users (email, password_hash, username, avatar_url)
+		VALUES (?, ?, ?, ?)
 	`);
-	return stmt.run(email, passwordHash, username);
+	return stmt.run(email, passwordHash, username, avatarUrl);
 }
 
 export function getUserByEmail(email) {

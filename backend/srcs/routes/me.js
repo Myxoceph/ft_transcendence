@@ -111,15 +111,15 @@ export default async function meRoutes(fastify) {
 			const filename = generateUniqueFilename(data.filename);
 			const avatarPath = path.join(process.cwd(), 'uploads', 'avatars', filename);
 
-			const writeStream = createWriteStream(avatarPath);
-			await writeFile(avatarPath, buffer
+			await writeFile(avatarPath, buffer);
+			
 			const user = getUserById(userId);
 			const oldAvatar = extractFilenameFromUrl(user.avatar_url);
 
 			const avatarUrl = `/avatars/${filename}`;
 			updateUserAvatar(userId, avatarUrl);
 
-			if (oldAvatar) {
+			if (oldAvatar && oldAvatar !== '00000000-0000-0000-0000-000000000000.jpg') {
 				await deleteAvatar(oldAvatar);
 			}
 

@@ -33,6 +33,7 @@ export default async function authRoutes(fastify) {
 				email,
 				passwordHash,
 				username: null,
+				avatarUrl: '/avatars/00000000-0000-0000-0000-000000000000.jpg',
 			});
 
 			const token = jwt.sign({ id: result.lastInsertRowid, email }, process.env.JWT_SECRET, {
