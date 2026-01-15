@@ -57,7 +57,7 @@ export default async function messagesRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const currentUserId = request.user.id;
 			const otherUserId = parseInt(request.params.userId, 10);
 
@@ -72,7 +72,7 @@ export default async function messagesRoutes(fastify) {
 		{
 			preHandler: fastify.authGuard,
 		},
-		async (request, reply) => {
+		async (request) => {
 			const userId = request.user.id;
 			const result = getUnreadCount(userId);
 
@@ -85,7 +85,7 @@ export default async function messagesRoutes(fastify) {
 		{
 			preHandler: fastify.authGuard,
 		},
-		async (request, reply) => {
+		async (request) => {
 			const userId = request.user.id;
 			const conversations = getConversations(userId);
 
