@@ -112,7 +112,7 @@ export default async function meRoutes(fastify) {
 			const avatarPath = path.join(process.cwd(), 'uploads', 'avatars', filename);
 
 			await writeFile(avatarPath, buffer);
-			
+
 			const user = getUserById(userId);
 			const oldAvatar = extractFilenameFromUrl(user.avatar_url);
 
