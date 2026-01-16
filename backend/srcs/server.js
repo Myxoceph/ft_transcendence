@@ -1,8 +1,8 @@
 import Fastify from 'fastify';
 import 'dotenv/config';
 import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
 import websocket from '@fastify/websocket';
-import multipartPlugin from './plugins/multipart.js';
 import { authGuard } from './plugins/auth.js';
 import './db/migrate.js';
 import wsRoutes from './routes/ws.js';
@@ -31,7 +31,13 @@ await fastify.register(cors, {
 	methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 });
 
-await fastify.register(multipartPlugin);
+await fastify.register(multipart, {
+	limits: {
+		fileSize: 5 * 1024 * 1024,
+		files: 1,
+	},
+});
+
 fastify.decorate('authGuard', authGuard);
 await fastify.register(websocket);
 await fastify.register(wsRoutes);
