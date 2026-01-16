@@ -12,6 +12,7 @@ import usersRoutes from './routes/users.js';
 import meRoutes from './routes/me.js';
 import avatarsRoutes from './routes/avatars.js';
 import messagesRoutes from './routes/messages.js';
+import tournamentsRoutes from './routes/tournaments.js';
 
 const fastify = Fastify({ logger: true });
 
@@ -46,6 +47,7 @@ await fastify.register(protectedRoutes);
 await fastify.register(usersRoutes);
 await fastify.register(meRoutes);
 await fastify.register(avatarsRoutes);
+await fastify.register(tournamentsRoutes);
 await fastify.register(messagesRoutes);
 
 await fastify.listen({ port: 4000, host: '0.0.0.0' });
