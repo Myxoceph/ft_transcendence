@@ -1,3 +1,7 @@
 PORT=4000
 FAKE_TOKEN=fake-token-123
 JWT_SECRET=super-secret-key
+
+GOOGLE_CLIENT_ID=your_client_id_here
+GOOGLE_CLIENT_SECRET=your_client_secret_here
+GOOGLE_CALLBACK_URL=http://localhost:4000/auth/google/callback

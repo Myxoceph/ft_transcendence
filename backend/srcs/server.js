@@ -7,6 +7,7 @@ import { authGuard } from './plugins/auth.js';
 import './db/migrate.js';
 import wsRoutes from './routes/ws.js';
 import authRoutes from './routes/auth.js';
+import googleAuthRoutes from './routes/google-auth.js';
 import protectedRoutes from './routes/protected.js';
 import usersRoutes from './routes/users.js';
 import meRoutes from './routes/me.js';
@@ -42,6 +43,7 @@ await fastify.register(multipart, {
 fastify.decorate('authGuard', authGuard);
 await fastify.register(websocket);
 await fastify.register(wsRoutes);
+await fastify.register(googleAuthRoutes);
 await fastify.register(authRoutes);
 await fastify.register(protectedRoutes);
 await fastify.register(usersRoutes);
