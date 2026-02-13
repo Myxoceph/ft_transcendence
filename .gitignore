@@ -15,6 +15,3 @@ package-lock.json
 
 .eslintcache
 .prettierignore
-
-# DO NOT FORGET TO REMOVE FRONTEND HERE FOR LATER
-frontend
