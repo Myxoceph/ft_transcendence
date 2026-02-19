@@ -6,7 +6,7 @@ export class InputManager
 
 	private keysUp			: Set<string> = new Set();
 	private keysDown		: Set<string> = new Set();
-	private keysPressed		: Set<string> = new Set();
+	private keysPress		: Set<string> = new Set();
 
 	private mouseButtons	: Set<number> = new Set();
 	private mousePosition	: { x: number; y: number } = { x: 0, y: 0 };
@@ -35,17 +35,17 @@ export class InputManager
 	{
 		window.addEventListener('keydown', (event) =>
 		{
-			if (!this.keysPressed.has	(event.code))
+			if (!this.keysPress	.has(event.code))
 			{
-				 this.keysDown.add		(event.code);
+				 this.keysDown	.add(event.code);
 			}
-			this.keysPressed.add		(event.code);
+			this.keysPress.add		(event.code);
 		});
 
 		window.addEventListener('keyup', (event) =>
 		{
-			this.keysPressed.delete	(event.code);
-			this.keysUp.add			(event.code);
+			this.keysPress	.delete	(event.code);
+			this.keysUp		.add	(event.code);
 		});
 	}
 
@@ -72,9 +72,9 @@ export class InputManager
 		});
 	}
 
-	public isKeyPressed			(keyCode: string): boolean
+	public isKeyPress			(keyCode: string): boolean
 	{
-		return this.keysPressed	.has(keyCode);
+		return this.keysPress	.has(keyCode);
 	}
 
 	public isKeyDown			(keyCode: string): boolean
@@ -97,18 +97,21 @@ export class InputManager
 		return { ...this.mousePosition };
 	}
 
-	public update(): void
+	public update (): void
 	{
 		this.keysDown	.clear();
 		this.keysUp		.clear();
 	}
 
-	public getAxis(positiveKey: string, negativeKey: string): number
+	public getAxis(positiveKey: string | string[], negativeKey: string | string[]): number
 	{
 		let axis = 0;
 
-		if (this.isKeyPressed(positiveKey)) axis += 1;
-		if (this.isKeyPressed(negativeKey)) axis -= 1;
+		const positiveKeys = Array.isArray(positiveKey) ? positiveKey : [positiveKey];
+		const negativeKeys = Array.isArray(negativeKey) ? negativeKey : [negativeKey];
+
+		if (positiveKeys.some(k => this.isKeyPress(k))) axis += 1;
+		if (negativeKeys.some(k => this.isKeyPress(k))) axis -= 1;
 
 		return axis;
 	}
@@ -118,7 +121,7 @@ export class InputManager
 	{
 		this.mouseButtons	.clear();
 
-		this.keysPressed	.clear();
+		this.keysPress		.clear();
 		this.keysDown		.clear();
 		this.keysUp			.clear();
 	}

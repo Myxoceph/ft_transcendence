@@ -126,6 +126,12 @@ export class GameManager
 		return { ...this.scores };
 	}
 
+	public setScores	(scores: PlayerScore): void
+	{
+		this.scores =  { ...scores };
+		this.triggerScoreCallbacks();
+	}
+
 	public onGameOver	(callback: (winner: 'player1' | 'player2') => void): void
 	{
 		this.gameOverCallbacks	.push(callback);

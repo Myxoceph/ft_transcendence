@@ -261,8 +261,8 @@ networkManager.onMatchFound((data: MatchFoundMessage) =>
 	{
 		vertical:
 		{
-			negative: data.playerNumber === 1 ? 'KeyS' : 'ArrowDown',
-			positive: data.playerNumber === 1 ? 'KeyW' : 'ArrowUp'
+			negative: ['KeyW', 'ArrowUp'	],
+			positive: ['KeyS', 'ArrowDown'	]
 		}
 	};
 	myPaddle.addComponent(new InputComponent(inputMapping));
@@ -303,15 +303,6 @@ networkManager.onGameState((state: GameStateMessage) =>
 	if (paddle2Transform)
 	{
 		paddle2Transform.position.z = state.paddle2.z;
-	}
-
-	const currentScores = gameManager.getScores();
-
-	if (currentScores.player1 !== state.score.player1 || 
-		currentScores.player2 !== state.score.player2)
-	{
-		gameManager['scores'] = state.score;
-		gameManager['triggerScoreCallbacks']();
 	}
 });
 

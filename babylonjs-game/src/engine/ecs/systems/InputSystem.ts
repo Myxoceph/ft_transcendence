@@ -28,26 +28,28 @@ export class InputSystem extends System
 
 			const velocity	= entity.getComponent<VelocityComponent>('Velocity');
 
-			if (!velocity) continue;
-
 			if (input.mapping.vertical	)
 			{
-				const verticalAxis		= this.inputManager.getAxis(
-					input.mapping.vertical	.negative,
-					input.mapping.vertical	.positive
+				const verticalAxis = this.inputManager.getAxis(
+					input.mapping.vertical.positive,
+					input.mapping.vertical.negative
 				);
 
-				velocity.linear.z = verticalAxis	* 5;
+				input.setAxis('vertical'	, verticalAxis	);
+
+				if (velocity) velocity.linear.z = verticalAxis		* 5;
 			}
 
 			if (input.mapping.horizontal)
 			{
-				const horizontalAxis	= this.inputManager.getAxis(
-					input.mapping.horizontal.negative,
-					input.mapping.horizontal.positive
+				const horizontalAxis = this.inputManager.getAxis(
+					input.mapping.horizontal.positive,
+					input.mapping.horizontal.negative
 				);
 
-				velocity.linear.x = horizontalAxis	* 5;
+				input.setAxis('horizontal'	, horizontalAxis);
+
+				if (velocity) velocity.linear.x = horizontalAxis	* 5;
 			}
 		}
 	}

@@ -6,21 +6,23 @@ import { Player		} from './Player';
 
 export class GameRoom
 {
-	public	id			: string;
+	public	id				: string;
 
-	public	player1		: Player | null = null;
-	public	player2		: Player | null = null;
+	public	player1			: Player | null = null;
+	public	player2			: Player | null = null;
 
-	public	isActive	: boolean = false;
+	public	isActive		: boolean = false;
 
-	public	tickRate	: number = 60;
+	public	tickRate		: number = 60;
 
-	private tickCount	: number = 0;
+	private tickCount		: number = 0;
 
-	public	gameState	: GameState;
+	public	gameState		: GameState;
 
-	private	lastTickTime: number = Date.now();
-	private	tickInterval: NodeJS.Timeout | null = null;
+	private	lastTickTime	: number = Date.now();
+	private	tickInterval	: NodeJS.Timeout | null = null;
+
+	public	onGameComplete	: ((roomId: string) => void) | null = null;
 
 	constructor (id: string)
 	{
@@ -171,7 +173,8 @@ export class GameRoom
 
 		if (this.gameState.isGameOver)
 		{
-			this.handleGameOver();
+			this.broadcastGameState	();
+			this.handleGameOver		();
 			return ;
 		}
 
@@ -266,7 +269,7 @@ export class GameRoom
 
 		console.log(`🏆 Game Over! Player ${winner} wins! Final score: ${this.gameState.score.player1} - ${this.gameState.score.player2}`);
 
-		this.stopGame();
+		this.finalizeGame();
 	}
 
 	private notifyOpponentDisconnected(): void
@@ -280,6 +283,15 @@ export class GameRoom
 				type: ServerMessageType.OPPONENT_DISCND
 			});
 		}
+
+		this.finalizeGame();
+	}
+
+	private finalizeGame(): void
+	{
+		this.stopGame();
+
+		this.onGameComplete?.(this.id);
 	}
 
 	private stopGame(): void

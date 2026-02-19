@@ -1,4 +1,5 @@
 import { GameStateManager	} from '../game/GameStateManager';
+import { GameManager		} from '../game/GameManager';
 import { GameState			} from '../game/GameState';
 import
 {
@@ -23,14 +24,15 @@ export class NetworkManager
 
 	private playerNumber	: 1 | 2  | null = null;
 
+	private gameManager		: GameManager;
 	private stateManager	: GameStateManager;
 
 	private isMultiplayer	: boolean = false;
 
 	private onConnectedCallbacks	: Array<() => void> = [];
 
-	private onGameStateCallbacks	: Array<(state: GameStateMessage) => void> = [];
-	private onMatchFoundCallbacks	: Array<(data: MatchFoundMessage) => void> = [];
+	private onGameStateCallbacks	: Array<(state	: GameStateMessage	) => void> = [];
+	private onMatchFoundCallbacks	: Array<(data	: MatchFoundMessage	) => void> = [];
 
 	private onDisconnectedCallbacks	: Array<() => void> = [];
 
@@ -38,7 +40,8 @@ export class NetworkManager
 	{
 		this.client			= new WebSocketClient('ws://localhost:8080');
 
-		this.stateManager	= GameStateManager.getInstance();
+		this.gameManager	= GameManager		.getInstance();
+		this.stateManager	= GameStateManager	.getInstance();
 
 		this.setupMessageHandlers();
 	}
@@ -87,14 +90,17 @@ export class NetworkManager
 		{
 			console.log(`⚽ Goal! Player ${message.scorer} scored!`);
 			console.log(`Score: ${message.score.player1} - ${message.score.player2}`);
+
+			this.gameManager.setScores(message.score);
 		});
 
 		this.client.on(ServerMessageType.GAME_OVER, (message: GameOverMessage) =>
 		{
 			console.log(`🏆 Game Over! Player ${message.winner} wins!`);
 			console.log(`Final Score: ${message.finalScore.player1} - ${message.finalScore.player2}`);
-			
-			this.stateManager.setState(GameState.GameOver);
+
+			this.gameManager.setScores	(message.finalScore);
+			this.gameManager.endGame	(message.winner === 1 ? 'player1' : 'player2');
 
 			this.isMultiplayer = false;
 		});

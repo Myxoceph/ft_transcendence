@@ -161,12 +161,38 @@ class PongServer
 		const roomID	= uuidv4();
 		const room		= new GameRoom(roomID);
 
+		room.onGameComplete = (id) => this.cleanupRoom(id);
+
 		room.addPlayer(player1);
 		room.addPlayer(player2);
 
 		this.gameRooms.set	(roomID, room);
 
 		console.log			(`🎮 Match created: ${player1.name} vs ${player2.name} (Room: ${roomID})`);
+	}
+
+	private cleanupRoom(roomId: string): void
+	{
+		const room = this.gameRooms.get(roomId);
+
+		if (!room) return ;
+
+		for (const player of [room.player1, room.player2])
+		{
+			if (player)
+			{
+				player.roomID	= null;
+				player.playerN	= null;
+
+				player.reset();
+			}
+		}
+
+		room.dispose();
+
+		this.gameRooms.delete(roomId);
+
+		console.log(`🗑️  Room ${roomId} cleaned up`);
 	}
 
 	private handleInput(player: Player, vertical: number): void
@@ -191,20 +217,20 @@ class PongServer
 		// Remove from room
 		if (player.roomID)
 		{
-			const room = this.gameRooms.get(player.roomID);
+			const  roomID	= player.roomID ;
+			const  room		= this.gameRooms.get(roomID);
 
 			if (room)
 			{
 				room.removePlayer(player.id);
-				
-				// Delete room if empty
-				if (room.isEmpty())
+
+				if (this.gameRooms.has(roomID) && room.isEmpty())
 				{
 					room.dispose();
 
-					this.gameRooms.delete	(player.roomID);
+					this.gameRooms.delete(roomID);
 
-					console.log				(`🗑️  Room ${player.roomID} deleted (empty)`);
+					console.log (`🗑️ Room ${roomID} deleted (empty)`);
 				}
 			}
 		}

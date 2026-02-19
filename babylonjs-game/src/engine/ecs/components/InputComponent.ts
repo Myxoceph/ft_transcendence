@@ -2,8 +2,8 @@ import type { Component } from '../core/Component';
 
 export interface InputMapping
 {
-	horizontal	?: { negative: string; positive: string };
-	vertical	?: { negative: string; positive: string };
+	horizontal	?: { negative: string | string[]; positive: string | string[] };
+	vertical	?: { negative: string | string[]; positive: string | string[] };
 
 	action1		?: string;
 	action2		?: string;
@@ -23,9 +23,14 @@ export class InputComponent implements Component
 		this.mapping = mapping;
 	}
 
+	public setAxis		(axisName: string, value: number): void
+	{
+				this.axisValues.set(axisName, value);
+	}
+
 	public getAxis		(axisName: string): number
 	{
-		return this.axisValues.get(axisName) || 0;
+		return	this.axisValues.get(axisName) ?? 0;
 	}
 
 	public setEnabled	(enabled: boolean): void
