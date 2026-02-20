@@ -75,3 +75,15 @@ export function updateUserAvatar(id, avatarUrl) {
 		)
 		.run(avatarUrl, id);
 }
+
+export function updateUserStatus(id, status) {
+	return db
+		.prepare(
+			`
+	UPDATE users
+	SET status = ?
+	WHERE id = ?
+`
+		)
+		.run(status, id);
+}

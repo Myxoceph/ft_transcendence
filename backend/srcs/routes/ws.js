@@ -1,10 +1,13 @@
 import jwt from 'jsonwebtoken';
 import { createMessage } from '../db/messages.js';
-import { getUserById } from '../db/users.js';
+import { getUserById, updateUserStatus } from '../db/users.js';
+import { getOnlineFriends } from '../db/friends.js';
 
 const connectedUsers = new Map();
 
 export default async function wsRoutes(fastify) {
+	fastify.decorate('websocketClients', connectedUsers);
+
 	fastify.get('/ws', { websocket: true }, (connection, req) => {
 		const socket = connection;
 
@@ -29,6 +32,21 @@ export default async function wsRoutes(fastify) {
 		}
 
 		connectedUsers.set(userId, socket);
+
+		updateUserStatus(userId, 'online');
+
+		const onlineFriends = getOnlineFriends(userId);
+		onlineFriends.forEach((friend) => {
+			const friendSocket = connectedUsers.get(friend.id);
+			if (friendSocket && friendSocket.readyState === 1) {
+				friendSocket.send(
+					JSON.stringify({
+						type: 'friend_online',
+						user_id: userId,
+					})
+				);
+			}
+		});
 
 		try {
 			socket.send(
@@ -125,6 +143,20 @@ export default async function wsRoutes(fastify) {
 				return;
 			}
 
+
+			const onlineFriends = getOnlineFriends(userId);
+			onlineFriends.forEach((friend) => {
+				const friendSocket = connectedUsers.get(friend.id);
+				if (friendSocket && friendSocket.readyState === 1) {
+					friendSocket.send(
+						JSON.stringify({
+							type: 'friend_offline',
+							user_id: userId,
+						})
+					);
+				}
+			});
+
 			const recipientSocket = connectedUsers.get(recipientId);
 			if (recipientSocket && recipientSocket.readyState === 1) {
 				recipientSocket.send(
@@ -138,6 +170,22 @@ export default async function wsRoutes(fastify) {
 		}
 		socket.on('close', () => {
 			connectedUsers.delete(userId);
+
+			updateUserStatus(userId, 'offline');
+
+			const onlineFriends = getOnlineFriends(userId);
+			onlineFriends.forEach((friend) => {
+				const friendSocket = connectedUsers.get(friend.id);
+				if (friendSocket && friendSocket.readyState === 1) {
+					friendSocket.send(
+						JSON.stringify({
+							type: 'friend_offline',
+							user_id: userId,
+						})
+					);
+				}
+			});
+
 			console.log(`User ${userId} disconnected`);
 		});
 
