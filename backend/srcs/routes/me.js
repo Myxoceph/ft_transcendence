@@ -1,5 +1,15 @@
-import { getUserById, updateUsername, getUserByUsername, updateUserAvatar } from '../db/users.js';
+import {
+	getUserById,
+	updateUsername,
+	getUserByUsername,
+	updateUserAvatar,
+	getUserByEmail,
+	updateUserEmail,
+	updateUserPassword,
+} from '../db/users.js';
+import bcrypt from 'bcryptjs';
 import { writeFile } from 'fs/promises';
+import { existsSync } from 'fs';
 import path from 'path';
 import {
 	validateFileType,
@@ -23,6 +33,17 @@ export default async function meRoutes(fastify) {
 			if (!user) {
 				reply.code(404);
 				return { error: 'User not found' };
+			}
+
+			if (user.avatar_url) {
+				const filename = extractFilenameFromUrl(user.avatar_url);
+				if (filename && filename !== '00000000-0000-0000-0000-000000000000.jpg') {
+					const avatarPath = path.join(process.cwd(), 'uploads', 'avatars', filename);
+					if (!existsSync(avatarPath)) {
+						updateUserAvatar(userId, '/avatars/00000000-0000-0000-0000-000000000000.jpg');
+						user.avatar_url = '/avatars/00000000-0000-0000-0000-000000000000.jpg';
+					}
+				}
 			}
 
 			return {
@@ -133,6 +154,86 @@ export default async function meRoutes(fastify) {
 				status: updatedUser.status,
 				created_at: updatedUser.created_at,
 			};
+		}
+	);
+
+	fastify.patch(
+		'/me/email',
+		{
+			preHandler: fastify.authGuard,
+			schema: {
+				body: {
+					type: 'object',
+					required: ['email'],
+					additionalProperties: false,
+					properties: {
+						email: { type: 'string', format: 'email' },
+					},
+				},
+			},
+		},
+		async (request, reply) => {
+			const userId = request.user.id;
+			const { email } = request.body;
+
+			const existing = getUserByEmail(email);
+			if (existing && existing.id !== userId) {
+				reply.code(409);
+				return { error: 'Email already in use' };
+			}
+
+			updateUserEmail(userId, email);
+
+			const user = getUserById(userId);
+
+			return {
+				id: user.id,
+				email: user.email,
+				username: user.username,
+				avatar_url: user.avatar_url,
+				status: user.status,
+				created_at: user.created_at,
+			};
+		}
+	);
+
+	fastify.patch(
+		'/me/password',
+		{
+			preHandler: fastify.authGuard,
+			schema: {
+				body: {
+					type: 'object',
+					required: ['currentPassword', 'newPassword'],
+					additionalProperties: false,
+					properties: {
+						currentPassword: { type: 'string', minLength: 8 },
+						newPassword: { type: 'string', minLength: 8 },
+					},
+				},
+			},
+		},
+		async (request, reply) => {
+			const userId = request.user.id;
+			const { currentPassword, newPassword } = request.body;
+
+			const user = getUserByEmail(request.user.email);
+
+			if (!user.password_hash) {
+				reply.code(400);
+				return { error: 'Cannot change password for OAuth accounts' };
+			}
+
+			const isValid = await bcrypt.compare(currentPassword, user.password_hash);
+			if (!isValid) {
+				reply.code(401);
+				return { error: 'Current password is incorrect' };
+			}
+
+			const newPasswordHash = await bcrypt.hash(newPassword, 10);
+			updateUserPassword(userId, newPasswordHash);
+
+			return { success: true };
 		}
 	);
 }
