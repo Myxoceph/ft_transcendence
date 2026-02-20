@@ -13,8 +13,14 @@ export default async function avatarsRoutes(fastify) {
 		const avatarPath = path.join(process.cwd(), 'uploads', 'avatars', filename);
 
 		if (!existsSync(avatarPath)) {
-			reply.code(404);
-			return { error: 'Avatar not found' };
+			const defaultPath = path.join(
+				process.cwd(),
+				'uploads',
+				'avatars',
+				'00000000-0000-0000-0000-000000000000.jpg'
+			);
+			reply.type('image/jpeg');
+			return createReadStream(defaultPath);
 		}
 
 		const ext = path.extname(filename).toLowerCase();

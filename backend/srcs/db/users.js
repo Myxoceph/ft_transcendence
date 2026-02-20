@@ -87,3 +87,27 @@ export function updateUserStatus(id, status) {
 		)
 		.run(status, id);
 }
+
+export function updateUserEmail(id, email) {
+	return db
+		.prepare(
+			`
+	UPDATE users
+	SET email = ?
+	WHERE id = ?
+`
+		)
+		.run(email, id);
+}
+
+export function updateUserPassword(id, passwordHash) {
+	return db
+		.prepare(
+			`
+	UPDATE users
+	SET password_hash = ?
+	WHERE id = ?
+`
+		)
+		.run(passwordHash, id);
+}
