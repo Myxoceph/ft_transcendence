@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #1A73E8;
+  --color-primary-dark: #1557B0;
+  --color-primary-light: #D2E3FC;
+  --color-secondary: #34A853;
+  --color-secondary-light: #CEEAD6;
+  --color-error: #EA4335;
+  --color-error-light: #FCE8E6;
+  --color-warning: #FBBC04;
+  --color-surface: #FFFFFF;
+  --color-surface-variant: #F1F3F4;
+  --color-background: #F2F4F8;
+  --color-on-primary: #FFFFFF;
+  --color-on-surface: #1C1B1F;
+  --color-on-surface-variant: #49454F;
+  --color-outline: #79747E;
+  --color-outline-variant: #E0E0E0;
+
+  --color-android-primary: #1A73E8;
+  --color-android-secondary: #34A853;
+  --color-android-background: #F2F4F8;
+  --color-android-surface: #FFFFFF;
+  --color-android-text: #1C1B1F;
+}
+
+:root {
+  font-family: 'Google Sans', 'Roboto', Inter, system-ui, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color-scheme: light;
+  color: #1C1B1F;
+  background-color: #F2F4F8;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: #F2F4F8;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-in {
+  animation: fadeSlideIn 0.3s ease-out;
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #C4C7C5;
+  border-radius: 4px;
+}
