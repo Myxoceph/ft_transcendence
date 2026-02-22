@@ -67,9 +67,6 @@ export default async function wsRoutes(fastify) {
 					case 'direct_message':
 						handleDirectMessage(socket, userId, data);
 						break;
-					case 'typing':
-						handleTyping(userId, data);
-						break;
 					default:
 						socket.send(JSON.stringify({ error: 'Unknown message type' }));
 				}
@@ -136,38 +133,6 @@ export default async function wsRoutes(fastify) {
 			}
 		}
 
-		function handleTyping(senderId, data) {
-			const { recipientId, isTyping } = data;
-
-			if (!recipientId || typeof isTyping !== 'boolean') {
-				return;
-			}
-
-
-			const onlineFriends = getOnlineFriends(userId);
-			onlineFriends.forEach((friend) => {
-				const friendSocket = connectedUsers.get(friend.id);
-				if (friendSocket && friendSocket.readyState === 1) {
-					friendSocket.send(
-						JSON.stringify({
-							type: 'friend_offline',
-							user_id: userId,
-						})
-					);
-				}
-			});
-
-			const recipientSocket = connectedUsers.get(recipientId);
-			if (recipientSocket && recipientSocket.readyState === 1) {
-				recipientSocket.send(
-					JSON.stringify({
-						type: 'typing',
-						user_id: senderId,
-						is_typing: isTyping,
-					})
-				);
-			}
-		}
 		socket.on('close', () => {
 			connectedUsers.delete(userId);
 
