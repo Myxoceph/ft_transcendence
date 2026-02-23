@@ -1,13 +1,13 @@
-import { CollisionComponent } from '../components/CollisionComponent';
-import { TransformComponent } from '../components/TransformComponent';
+import { CollisionComponent } from '../components/CollisionComponent.js';
+import { TransformComponent } from '../components/TransformComponent.js';
 
-import { CollisionDetection } from '../../physics/CollisionDetection';
+import { CollisionDetection } from '../../physics/CollisionDetection.js';
 
 import		{ Vector3 } from '@babylonjs/core/Maths/math.vector';
 
-import		{ System } from '../core/System';
+import		{ System } from '../core/System.js';
 
-import type { Entity } from '../core/Entity';
+import type { Entity } from '../core/Entity.js';
 
 export interface CollisionEvent
 {

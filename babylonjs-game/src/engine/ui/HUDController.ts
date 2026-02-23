@@ -1,8 +1,8 @@
-import { GameStateManager	} from '../game/GameStateManager';
-import { GameManager		} from '../game/GameManager';
-import { GameState			} from '../game/GameState';
+import { GameStateManager	} from '../game/GameStateManager.js';
+import { GameManager		} from '../game/GameManager.js';
+import { GameState			} from '../game/GameState.js';
 
-import { UIManager			} from './UIManager';
+import { UIManager			} from './UIManager.js';
 
 import { Control, TextBlock	} from '@babylonjs/gui';
 
@@ -29,8 +29,6 @@ export class HUDController
 		this.createScoreDisplay	();
 
 		this.setupCallbacks		();
-
-		console.log('🎮 HUD initialized');
 	}
 
 	private createScoreDisplay(): void

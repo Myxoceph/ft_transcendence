@@ -1,6 +1,6 @@
 import { Button, Rectangle, TextBlock } from '@babylonjs/gui';
 
-import { UIManager } from './UIManager';
+import { UIManager } from './UIManager.js';
 
 export class MenuController
 {

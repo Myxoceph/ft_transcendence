@@ -1,9 +1,9 @@
-import { TransformComponent } from '../components/TransformComponent';
-import { VelocityComponent } from '../components/VelocityComponent';
+import { TransformComponent } from '../components/TransformComponent.js';
+import { VelocityComponent } from '../components/VelocityComponent.js';
 
-import		{ System } from '../core/System';
+import		{ System } from '../core/System.js';
 
-import type { Entity } from '../core/Entity';
+import type { Entity } from '../core/Entity.js';
 
 export class MovementSystem extends System
 {

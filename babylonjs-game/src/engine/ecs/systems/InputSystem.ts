@@ -1,11 +1,11 @@
-import { VelocityComponent	} from '../components/VelocityComponent';
-import { InputComponent		} from '../components/InputComponent';
+import { VelocityComponent	} from '../components/VelocityComponent.js';
+import { InputComponent		} from '../components/InputComponent.js';
 
-import { InputManager } from '../../input/InputManager';
+import { InputManager } from '../../input/InputManager.js';
 
-import		{ System } from '../core/System';
+import		{ System } from '../core/System.js';
 
-import type { Entity } from '../core/Entity';
+import type { Entity } from '../core/Entity.js';
 
 export class InputSystem extends System
 {

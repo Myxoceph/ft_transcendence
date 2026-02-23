@@ -86,16 +86,16 @@ export interface GameStateMessage
 
 	ball:
 	{
-		position: { x: number; y: number; z: number; }; //
+		position: { x: number; y: number; z: number; };
 	};
 
 	paddle1:
 	{
-		z: number; //
+		z: number;
 	};
 	paddle2:
 	{
-		z: number; //
+		z: number;
 	};
 
 	score:

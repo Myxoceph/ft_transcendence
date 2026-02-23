@@ -8,7 +8,7 @@ export class GameLoop
 
 	private isRunning				: boolean = false;
 
-	private animatoinFrameID		: number | null = null;
+	private animationFrameID		: number | null = null;
 
 	constructor(targetFPS: number = 60)
 	{
@@ -40,21 +40,21 @@ export class GameLoop
 
 			renderCallback();
 
-			this.animatoinFrameID = requestAnimationFrame(loop); // will be checked
+			this.animationFrameID = requestAnimationFrame(loop);
 		};
 
-		this.animatoinFrameID = requestAnimationFrame(loop);
+		this.animationFrameID = requestAnimationFrame(loop);
 	}
 
 	public stop	(): void
 	{
 		this.isRunning = false;
 
-		if (this.animatoinFrameID !== null)
+		if (this.animationFrameID !== null)
 		{
-			cancelAnimationFrame(this.animatoinFrameID);
+			cancelAnimationFrame(this.animationFrameID);
 
-			this.animatoinFrameID = null;
+			this.animationFrameID = null;
 		}
 	}
 

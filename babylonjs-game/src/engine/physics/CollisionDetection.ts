@@ -1,6 +1,6 @@
 import { Vector3 } from '@babylonjs/core';
 
-import { AABB } from './Bounds';
+import { AABB } from './Bounds.js';
 
 export class CollisionDetection
 {

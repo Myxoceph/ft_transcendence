@@ -6,10 +6,10 @@ export declare class GameRoom {
     player2: Player | null;
     isActive: boolean;
     tickRate: number;
-    private tickCount;
     gameState: GameState;
     private lastTickTime;
     private tickInterval;
+    onGameComplete: ((roomId: string) => void) | null;
     constructor(id: string);
     addPlayer(player: Player): boolean;
     removePlayer(playerId: string): void;
@@ -22,6 +22,7 @@ export declare class GameRoom {
     private handleGoal;
     private handleGameOver;
     private notifyOpponentDisconnected;
+    private finalizeGame;
     private stopGame;
     dispose(): void;
 }

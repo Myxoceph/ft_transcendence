@@ -1,6 +1,6 @@
 import		{ AbstractMesh, Vector3 } from '@babylonjs/core';
 
-import type { Component } from '../core/Component';
+import type { Component } from '../core/Component.js';
 
 export class TransformComponent implements Component
 {

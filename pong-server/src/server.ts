@@ -197,8 +197,6 @@ class PongServer
 
 	private handleInput(player: Player, vertical: number): void
 	{
-		console.log			(`🎮 Input received from ${player.name} (Player ${player.playerN}): ${vertical}`);
-
 		player.updateInput	(vertical);
 	}
 

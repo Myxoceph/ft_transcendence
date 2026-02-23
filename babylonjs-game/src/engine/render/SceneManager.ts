@@ -1,6 +1,6 @@
 import { Scene, ArcRotateCamera, HemisphericLight, Vector3 } from '@babylonjs/core';
 
-import type { GameEngine } from '../core/GameEngine';
+import type { GameEngine } from '../core/GameEngine.js';
 
 export class SceneManager
 {

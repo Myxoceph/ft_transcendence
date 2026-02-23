@@ -25,8 +25,6 @@ export class UIManager
 	public initialize(scene: Scene): void
 	{
 		this.advancedTexture = AdvancedDynamicTexture.CreateFullscreenUI('UI', true, scene);
-
-		console.log('🎨 UI System initialized');
 	}
 
 	public getTexture(): AdvancedDynamicTexture

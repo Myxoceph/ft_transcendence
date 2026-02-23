@@ -6,7 +6,6 @@ export declare class Player {
     socket: WebSocket;
     roomID: string | null;
     playerN: 1 | 2 | null;
-    isReady: boolean;
     lastPing: number;
     paddlePos: number;
     constructor(id: string, socket: WebSocket, name?: string);

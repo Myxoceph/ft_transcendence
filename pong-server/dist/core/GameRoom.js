@@ -9,10 +9,10 @@ class GameRoom {
     player2 = null;
     isActive = false;
     tickRate = 60;
-    tickCount = 0;
     gameState;
     lastTickTime = Date.now();
     tickInterval = null;
+    onGameComplete = null;
     constructor(id) {
         this.id = id;
         this.gameState = new GameState_1.GameState();
@@ -91,11 +91,6 @@ class GameRoom {
         const now = Date.now();
         const deltaTime = (now - this.lastTickTime) / 1000;
         this.lastTickTime = now;
-        if (this.tickCount < 10) // debug
-         {
-            console.log(`⏱️  Tick ${this.tickCount}: P1 input=${this.player1.input}, P2 input=${this.player2.input}`);
-            this.tickCount++;
-        }
         const player1Input = this.player1.input;
         const player2Input = this.player2.input;
         this.player1.paddlePos = this.gameState.paddle1Position;
@@ -108,6 +103,7 @@ class GameRoom {
             this.handleGoal(previousScore);
         }
         if (this.gameState.isGameOver) {
+            this.broadcastGameState();
             this.handleGameOver();
             return;
         }
@@ -171,7 +167,7 @@ class GameRoom {
         this.player1.send(message);
         this.player2.send(message);
         console.log(`🏆 Game Over! Player ${winner} wins! Final score: ${this.gameState.score.player1} - ${this.gameState.score.player2}`);
-        this.stopGame();
+        this.finalizeGame();
     }
     notifyOpponentDisconnected() {
         const remainingPlayer = this.player1 || this.player2;
@@ -180,6 +176,11 @@ class GameRoom {
                 type: MessageTypes_1.ServerMessageType.OPPONENT_DISCND
             });
         }
+        this.finalizeGame();
+    }
+    finalizeGame() {
+        this.stopGame();
+        this.onGameComplete?.(this.id);
     }
     stopGame() {
         if (this.tickInterval) {

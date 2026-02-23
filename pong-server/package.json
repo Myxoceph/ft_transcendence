@@ -5,7 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "build": "tsc",
-    "dev": "tsx watch src/server.ts",
+    "dev": "tsc && concurrently \"tsc -w --preserveWatchOutput\" \"node --watch dist/server.js\"",
     "start": "node dist/server.js"
   },
   "keywords": [
@@ -23,7 +23,7 @@
     "@types/node": "^20.10.5",
     "@types/uuid": "^10.0.0",
     "@types/ws": "^8.5.10",
-    "tsx": "^4.7.0",
+    "concurrently": "^9.0.1",
     "typescript": "^5.3.3"
   }
 }

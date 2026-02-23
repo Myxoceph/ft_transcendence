@@ -1,4 +1,4 @@
-import type { ClientMessage, ServerMessage } from './MessageTypes';
+import type { ClientMessage, ServerMessage } from './MessageTypes.js';
 
 export class WebSocketClient
 {

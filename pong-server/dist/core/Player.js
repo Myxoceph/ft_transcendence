@@ -8,7 +8,6 @@ class Player {
     socket;
     roomID = null;
     playerN = null;
-    isReady = false;
     lastPing = Date.now();
     paddlePos = 0;
     constructor(id, socket, name) {
@@ -28,7 +27,6 @@ class Player {
         this.input = Math.max(-1, Math.min(1, vertical));
     }
     reset() {
-        this.isReady = false;
         this.input = 0;
         this.paddlePos = 0;
     }

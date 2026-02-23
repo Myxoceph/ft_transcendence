@@ -1,4 +1,4 @@
-import { GameState, GameStateChangeEvent } from './GameState';
+import { GameState, GameStateChangeEvent } from './GameState.js';
 
 export class GameStateManager
 {
@@ -36,10 +36,7 @@ export class GameStateManager
 	public setState(newState: GameState): void
 	{
 		if (this.currState === newState)
-		{
-			console.warn(`Already in state: ${newState}`);
 			return ;
-		}
 
 		const event: GameStateChangeEvent =
 		{
@@ -47,8 +44,6 @@ export class GameStateManager
 			to			: newState,
 			timestamp	: Date.now()
 		};
-
-		console.log(`🎮 State Change: ${event.from} → ${event.to}`);
 
 		this.prevState = this.currState;
 		this.currState = newState;

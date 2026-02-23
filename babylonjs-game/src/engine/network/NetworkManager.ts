@@ -1,6 +1,6 @@
-import { GameStateManager	} from '../game/GameStateManager';
-import { GameManager		} from '../game/GameManager';
-import { GameState			} from '../game/GameState';
+import { GameStateManager	} from '../game/GameStateManager.js';
+import { GameManager		} from '../game/GameManager.js';
+import { GameState			} from '../game/GameState.js';
 import
 {
 	ClientMessageType,
@@ -10,17 +10,17 @@ import
 	type GameStateMessage,
 	type MatchFoundMessage,
 	type GoalScoredMessage,
-} from './MessageTypes';
+} from './MessageTypes.js';
 
-import { WebSocketClient	} from './WebSocketClient';
+import { WebSocketClient	} from './WebSocketClient.js';
+
+const PONG_SERVER_URL = 'ws://localhost:8080';
 
 export class NetworkManager
 {
 	private static instance	: NetworkManager;
 	
 	private client			: WebSocketClient;
-
-	private playerId		: string | null = null;
 
 	private playerNumber	: 1 | 2  | null = null;
 
@@ -38,7 +38,7 @@ export class NetworkManager
 
 	private constructor()
 	{
-		this.client			= new WebSocketClient('ws://localhost:8080');
+		this.client			= new WebSocketClient(PONG_SERVER_URL);
 
 		this.gameManager	= GameManager		.getInstance();
 		this.stateManager	= GameStateManager	.getInstance();
@@ -58,12 +58,8 @@ export class NetworkManager
 
 	private setupMessageHandlers(): void
 	{
-		this.client.on(ServerMessageType.WELCOME, (message: WelcomeMessage) =>
+		this.client.on(ServerMessageType.WELCOME, (_message: WelcomeMessage) =>
 		{
-			this.playerId = message.playerId;
-
-			console.log(`✅ Connected! Player ID: ${this.playerId}`);
-
 			this.triggerConnectedCallbacks();
 		});
 
@@ -71,9 +67,6 @@ export class NetworkManager
 		{
 			this.playerNumber = message.playerNumber;
 
-			console.log(`🎮 Match found! You are Player ${this.playerNumber}`);
-			console.log(`Opponent: ${message.opponentName || 'Anonymous'}`);
-			
 			this.isMultiplayer = true;
 
 			this.stateManager.setState		(GameState.Playing);
@@ -88,17 +81,11 @@ export class NetworkManager
 
 		this.client.on(ServerMessageType.GOAL_SCORED, (message: GoalScoredMessage) =>
 		{
-			console.log(`⚽ Goal! Player ${message.scorer} scored!`);
-			console.log(`Score: ${message.score.player1} - ${message.score.player2}`);
-
 			this.gameManager.setScores(message.score);
 		});
 
 		this.client.on(ServerMessageType.GAME_OVER, (message: GameOverMessage) =>
 		{
-			console.log(`🏆 Game Over! Player ${message.winner} wins!`);
-			console.log(`Final Score: ${message.finalScore.player1} - ${message.finalScore.player2}`);
-
 			this.gameManager.setScores	(message.finalScore);
 			this.gameManager.endGame	(message.winner === 1 ? 'player1' : 'player2');
 
@@ -107,8 +94,6 @@ export class NetworkManager
 
 		this.client.on(ServerMessageType.OPPONENT_DISCND, () =>
 		{
-			console.log	('👋 Opponent disconnected');
-
 			alert		('Opponent disconnected. Returning to menu...');
 
 			this.stateManager.setState(GameState.Menu);
@@ -141,8 +126,6 @@ export class NetworkManager
 			return ;
 		}
 
-		console.log('🔍 Looking for match...');
-
 		this.client.send
 		({
 			type: ClientMessageType.FIND_MATCH
@@ -152,12 +135,7 @@ export class NetworkManager
 	public sendInput(vertical: number): void
 	{
 		if (!this.isMultiplayer || !this.client.isConnected())
-		{
-			console.warn('⚠️  Cannot send input: Not in multiplayer or not connected');
 			return ;
-		}
-
-		console.log(`📤 Sending input to server: ${vertical}`);
 
 		this.client.send
 		({
@@ -171,7 +149,6 @@ export class NetworkManager
 	{
 		this.client.disconnect();
 
-		this.playerId		= null;
 		this.playerNumber	= null;
 
 		this.isMultiplayer	= false;

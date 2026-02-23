@@ -1,10 +1,10 @@
-import		{ InputManager	} from '../input/InputManager';
+import		{ InputManager	} from '../input/InputManager.js';
 
-import type { GameConfig	} from '../../types/index';
+import type { GameConfig	} from '../../types/index.js';
 
 import		{ Engine, Scene } from '@babylonjs/core';
 
-import		{ GameLoop		} from './GameLoop';
+import		{ GameLoop		} from './GameLoop.js';
 
 export class GameEngine
 {

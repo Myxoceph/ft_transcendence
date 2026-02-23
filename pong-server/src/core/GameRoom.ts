@@ -15,8 +15,6 @@ export class GameRoom
 
 	public	tickRate		: number = 60;
 
-	private tickCount		: number = 0;
-
 	public	gameState		: GameState;
 
 	private	lastTickTime	: number = Date.now();
@@ -144,13 +142,6 @@ export class GameRoom
 		const deltaTime	= (now - this.lastTickTime) / 1000;
 
 		this.lastTickTime = now;
-
-		if (this.tickCount < 10) // debug
-		{
-			console.log(`⏱️  Tick ${this.tickCount}: P1 input=${this.player1.input}, P2 input=${this.player2.input}`);
-
-			this.tickCount++;
-		}
 
 		const player1Input		= this.player1.input;
 		const player2Input		= this.player2.input;

@@ -1,8 +1,8 @@
-import type { Component } from '../core/Component';
+import type { Component } from '../core/Component.js';
 
 import		{ Vector3 } from '@babylonjs/core';
 
-import		{ AABB } from '../../physics/Bounds';
+import		{ AABB } from '../../physics/Bounds.js';
 
 export enum CollisionLayer
 {

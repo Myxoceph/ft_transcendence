@@ -1,29 +1,29 @@
 import { Color3, MeshBuilder, StandardMaterial, Vector3 } from '@babylonjs/core';
 
-import { TransformComponent	} from './engine/ecs/components/TransformComponent';
-import { VelocityComponent	} from './engine/ecs/components/VelocityComponent';
-import { InputComponent		} from './engine/ecs/components/InputComponent';
-import { MeshComponent		} from './engine/ecs/components/MeshComponent';
+import { TransformComponent	} from './engine/ecs/components/TransformComponent.js';
+import { VelocityComponent	} from './engine/ecs/components/VelocityComponent.js';
+import { InputComponent		} from './engine/ecs/components/InputComponent.js';
+import { MeshComponent		} from './engine/ecs/components/MeshComponent.js';
 
-import { CollisionSystem	} from './engine/ecs/systems/CollisionSystem';
-import { MovementSystem		} from './engine/ecs/systems/MovementSystem';
-import { RenderSystem		} from './engine/ecs/systems/RenderSystem';
-import { InputSystem		} from './engine/ecs/systems/InputSystem';
+import { CollisionSystem	} from './engine/ecs/systems/CollisionSystem.js';
+import { MovementSystem		} from './engine/ecs/systems/MovementSystem.js';
+import { RenderSystem		} from './engine/ecs/systems/RenderSystem.js';
+import { InputSystem		} from './engine/ecs/systems/InputSystem.js';
 
-import { World				} from './engine/ecs/core/World';
+import { World				} from './engine/ecs/core/World.js';
 
-import { MenuController		} from './engine/ui/MenuController';
-import { HUDController		} from './engine/ui/HUDController';
-import { UIManager			} from './engine/ui/UIManager';
+import { MenuController		} from './engine/ui/MenuController.js';
+import { HUDController		} from './engine/ui/HUDController.js';
+import { UIManager			} from './engine/ui/UIManager.js';
 
-import { GameEngine			} from './engine/core/GameEngine';
+import { GameEngine			} from './engine/core/GameEngine.js';
 
-import { GameManager		} from './engine/game/GameManager';
+import { GameManager		} from './engine/game/GameManager.js';
 
-import { SceneManager		} from './engine/render/SceneManager';
+import { SceneManager		} from './engine/render/SceneManager.js';
 
-import { GameStateMessage, MatchFoundMessage	} from './engine/network/MessageTypes';
-import { NetworkManager							} from './engine/network/NetworkManager';
+import { GameStateMessage, MatchFoundMessage	} from './engine/network/MessageTypes.js';
+import { NetworkManager							} from './engine/network/NetworkManager.js';
 
 import * as GUI from '@babylonjs/gui';
 
@@ -236,8 +236,6 @@ uiManager.addElement('findMatchButton'	, findMatchButton);
 
 networkManager.onConnected(() =>
 {
-	console.log('✅ Connected to server!');
-
 	connectButton	.isVisible = false;
 	findMatchButton	.isVisible = true ;
 
@@ -246,16 +244,11 @@ networkManager.onConnected(() =>
 
 networkManager.onMatchFound((data: MatchFoundMessage) =>
 {
-	console.log(`🎮 Match found! You are Player ${data.playerNumber}`);
-	console.log(`📊 Match data:`, data);
-
 	findMatchButton.isVisible = false;
 
 	statusText.text = `Playing as Player ${data.playerNumber}`;
 
 	const myPaddle = data.playerNumber === 1 ? paddle1Entity : paddle2Entity;
-	
-	console.log(`🎮 Setting up input for paddle:`, myPaddle.name);
 	
 	const inputMapping =
 	{
@@ -266,22 +259,6 @@ networkManager.onMatchFound((data: MatchFoundMessage) =>
 		}
 	};
 	myPaddle.addComponent(new InputComponent(inputMapping));
-
-	console.log(`⌨️ Input mapping:`, inputMapping);
-	
-	console.log(`✅ Input component added!`);
-
-	const testInput = () =>
-	{
-		const inputComp = myPaddle.getComponent<InputComponent>('Input');
-
-		if (inputComp)
-		{
-			console.log(`🎮 Current vertical axis: ${inputComp.getAxis('vertical')}`);
-		}
-	};
-
-	setInterval(testInput, 2000);
 });
 
 networkManager.onGameState((state: GameStateMessage) =>
@@ -308,8 +285,6 @@ networkManager.onGameState((state: GameStateMessage) =>
 
 networkManager.onDisconnected(() =>
 {
-	console.log('👋 Disconnected from server');
-
 	connectButton	.isVisible = true ;
 
 	findMatchButton	.isVisible = false;
@@ -355,26 +330,6 @@ engine.registerUpdateCallback((deltaTime: number) =>
 		if (inputSystem)
 		{
 			inputSystem.update(world.getEntities(), deltaTime);
-
-			const myPaddleNumber = networkManager.getPlayerNumber();
-
-			if (myPaddleNumber)
-			{
-				// const myPaddle = myPaddleNumber === 1 ? paddle1Entity : paddle2Entity;
-				// const inputComp = myPaddle.getComponent<InputComponent>('Input');
-				
-				// if (inputComp)
-				// {
-				// 	const vertical = inputComp.getAxis('vertical');
-
-				// 	if (!window['lastLoggedInput'] || window['lastLoggedInput'] !== vertical)
-				// 	{
-				// 		console.log(`⌨️  Input changed: ${vertical}`);
-
-				// 		window['lastLoggedInput'] = vertical;
-				// 	}
-				// }
-			}
 		}
 
 		const now = Date.now();
@@ -421,12 +376,4 @@ engine.registerUpdateCallback((deltaTime: number) =>
 engine.setScene	(scene);
 engine.start	();
 
-console.log('🌐 Multiplayer Pong - Network Test');
-console.log('');
-console.log('🎮 Instructions:');
-
-console.log('1. Click CONNECT TO SERVER');
-console.log('2. Click FIND MATCH');
-console.log('3. Play!');
-console.log('');
-console.log('💡 Open two browser tabs to test!');
+console.log('🌐 Multiplayer Pong | Connect → Find Match → Play! | Open two tabs to test.');

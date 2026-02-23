@@ -1,9 +1,9 @@
-import { TransformComponent	} from '../components/TransformComponent';
-import { MeshComponent		} from '../components/MeshComponent';
+import { TransformComponent	} from '../components/TransformComponent.js';
+import { MeshComponent		} from '../components/MeshComponent.js';
 
-import		{ System } from '../core/System';
+import		{ System } from '../core/System.js';
 
-import type { Entity } from '../core/Entity';
+import type { Entity } from '../core/Entity.js';
 
 export class RenderSystem extends System
 {

@@ -1,6 +1,6 @@
-import { GameStateManager } from './GameStateManager';
+import { GameStateManager } from './GameStateManager.js';
 
-import { GameState } from './GameState';
+import { GameState } from './GameState.js';
 
 export interface PlayerScore
 {
@@ -59,8 +59,6 @@ export class GameManager
 	public startGame	(): void
 	{
 		this.stateManager.setState(GameState.Playing);
-
-		console.log('🎮 Game Started!');
 	}
 
 	public pauseGame	(): void
@@ -68,8 +66,6 @@ export class GameManager
 		if (this.stateManager.isState	(GameState.Playing))
 		{
 			this.stateManager.setState	(GameState.Paused);
-
-			console.log('⏸️  Game Paused');
 		}
 	}
 
@@ -78,16 +74,12 @@ export class GameManager
 		if (this.stateManager.isState	(GameState.Paused))
 		{
 			this.stateManager.setState	(GameState.Playing);
-
-			console.log('▶️  Game Resumed');
 		}
 	}
 
 	public endGame		(winner: 'player1' | 'player2'): void
 	{
 		this.stateManager		.setState	(GameState.GameOver);
-
-		console.log(`🏆 Game Over! Winner: ${winner}`);
 
 		this.gameOverCallbacks	.forEach	(cb => cb(winner));
 	}
@@ -98,15 +90,12 @@ export class GameManager
 
 		this.stateManager.reset		();
 		this.triggerScoreCallbacks	();
-
-		console.log('🔄 Game Reset');
 	}
 
 
 	public addScore		(player: 'player1' | 'player2'): void
 	{
 		this.scores[player]++;
-		console.log(`🎯 ${player} scored! Score: ${this.scores.player1} - ${this.scores.player2}`);
 		
 		this.triggerScoreCallbacks();
 

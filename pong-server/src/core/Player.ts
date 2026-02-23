@@ -13,8 +13,6 @@ export class Player
 
 	public playerN	: 1 | 2  | null = null;
 
-	public isReady	: boolean		= false;
-
 	public lastPing	: number		= Date.now();
 
 	public paddlePos: number		= 0;
@@ -47,8 +45,6 @@ export class Player
 
 	public reset(): void
 	{
-		this.isReady	= false;
-
 		this.input		= 0;
 		this.paddlePos	= 0;
 	}

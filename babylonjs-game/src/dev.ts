@@ -1,31 +1,31 @@
 import { Color3, MeshBuilder, StandardMaterial, Vector3 } from '@babylonjs/core';
 
-import { CollisionComponent, CollisionLayer	} from './engine/ecs/components/CollisionComponent';
-import { TransformComponent					} from './engine/ecs/components/TransformComponent';
-import { VelocityComponent					} from './engine/ecs/components/VelocityComponent';
-import { InputComponent						} from './engine/ecs/components/InputComponent';
-import { MeshComponent						} from './engine/ecs/components/MeshComponent';
+import { CollisionComponent, CollisionLayer	} from './engine/ecs/components/CollisionComponent.js';
+import { TransformComponent					} from './engine/ecs/components/TransformComponent.js';
+import { VelocityComponent					} from './engine/ecs/components/VelocityComponent.js';
+import { InputComponent						} from './engine/ecs/components/InputComponent.js';
+import { MeshComponent						} from './engine/ecs/components/MeshComponent.js';
 
-import { CollisionSystem, CollisionEvent	} from './engine/ecs/systems/CollisionSystem';
-import { MovementSystem						} from './engine/ecs/systems/MovementSystem';
-import { RenderSystem						} from './engine/ecs/systems/RenderSystem';
-import { InputSystem						} from './engine/ecs/systems/InputSystem';
+import { CollisionSystem, CollisionEvent	} from './engine/ecs/systems/CollisionSystem.js';
+import { MovementSystem						} from './engine/ecs/systems/MovementSystem.js';
+import { RenderSystem						} from './engine/ecs/systems/RenderSystem.js';
+import { InputSystem						} from './engine/ecs/systems/InputSystem.js';
 
-import { World 								} from './engine/ecs/core/World';
+import { World 								} from './engine/ecs/core/World.js';
 
-import { GameStateManager					} from './engine/game/GameStateManager';
-import { GameManager						} from './engine/game/GameManager';
-import { GameState							} from './engine/game/GameState';
+import { GameStateManager					} from './engine/game/GameStateManager.js';
+import { GameManager						} from './engine/game/GameManager.js';
+import { GameState							} from './engine/game/GameState.js';
 
-import { MenuController						} from './engine/ui/MenuController';
-import { HUDController						} from './engine/ui/HUDController';
-import { UIManager							} from './engine/ui/UIManager';
+import { MenuController						} from './engine/ui/MenuController.js';
+import { HUDController						} from './engine/ui/HUDController.js';
+import { UIManager							} from './engine/ui/UIManager.js';
 
-import { GameEngine							} from './engine/core/GameEngine';
+import { GameEngine							} from './engine/core/GameEngine.js';
 
-import { SceneManager						} from './engine/render/SceneManager';
+import { SceneManager						} from './engine/render/SceneManager.js';
 
-import { CollisionDetection					} from './engine/physics/CollisionDetection';
+import { CollisionDetection					} from './engine/physics/CollisionDetection.js';
 
 // Initialize engine
 const engine = new GameEngine
@@ -257,7 +257,6 @@ ballEntity.addComponent(new CollisionComponent(
 collisionSystem.registerCollisionCallback(ballEntity.id, (event: CollisionEvent) =>
 {
 	const ball	= event.entityA.id === ballEntity.id ? event.entityA : event.entityB;
-	const other	= event.entityA.id === ballEntity.id ? event.entityB : event.entityA;
 
 	const ballVelocity = ball.getComponent<VelocityComponent>('Velocity');
 
@@ -268,8 +267,6 @@ collisionSystem.registerCollisionCallback(ballEntity.id, (event: CollisionEvent)
 
 	const speed		= ballVelocity.linear	.length	();
 	ballVelocity.linear.normalize().scaleInPlace(speed * 1.01);
-
-	console.log(`⚽ Ball hit ${other.name}!`);
 });
 
 function resetBall(): void
@@ -288,23 +285,6 @@ function resetBall(): void
 		);
 	}
 }
-
-stateManager.onStateChange	((event) =>
-{
-	console.log(`📊 State: ${event.from} → ${event.to}`);
-});
-
-gameManager.onScoreChange	((scores) =>
-{
-	console.log(`📊 Score Update: ${scores.player1} - ${scores.player2}`);
-});
-
-gameManager.onGameOver		((winner) =>
-{
-	console.log(`🏆 GAME OVER! Winner: ${winner.toUpperCase()}`);
-
-	console.log('Press SPACE to restart');
-});
 
 window.addEventListener('keydown', (event) =>
 {
@@ -413,15 +393,4 @@ engine.registerUpdateCallback((deltaTime: number) =>
 engine.setScene(scene);
 engine.start();
 
-console.log('🏓 Pong Game - Full UI System');
-console.log('');
-
-console.log('🎮 Controls:');
-console.log('SPACE   - Start/Pause/Resume/Restart');
-console.log('ESC     - Pause');
-console.log('W/S     - Player 1');
-console.log('↑/↓     - Player 2');
-console.log('');
-
-console.log('🎯 First to 3 points wins!');
-console.log('📋 Click START or press SPACE...');
+console.log('🏓 Pong Game | SPACE: Start/Pause | ESC: Pause | W/S: P1 | ↑/↓: P2');

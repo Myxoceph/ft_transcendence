@@ -12,10 +12,10 @@
     }
   },
     "scripts": {
-    "build": "tsc && vite build",
-    "dev": "vite",
-    "dev:mp": "vite --open /dev-multiplayer.html",
-    "preview": "vite preview"
+    "build": "tsc",
+    "dev": "concurrently \"tsc -w --preserveWatchOutput\" \"http-server -p 3000 -o /index.html -c-1\"",
+    "dev:mp": "concurrently \"tsc -w --preserveWatchOutput\" \"http-server -p 3000 -o /dev-multiplayer.html -c-1\"",
+    "serve": "http-server -p 3000 -c-1"
   },
 
   "keywords": [
@@ -34,7 +34,8 @@
     "@babylonjs/loaders": "^7.31.0"
   },
   "devDependencies": {
-    "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "concurrently": "^9.0.1",
+    "http-server": "^14.1.1",
+    "typescript": "^5.6.3"
   }
 }
