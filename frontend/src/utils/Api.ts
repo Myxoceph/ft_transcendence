@@ -27,3 +27,4 @@ export interface AuthUser {
   status: string;
   created_at: string;
 }
+
