@@ -22,12 +22,18 @@ export function getUserById(id) {
 	return db
 		.prepare(
 			`
-	SELECT id, email, username, avatar_url, two_fa_enabled, status, created_at
+	SELECT id, email, username, avatar_url, two_fa_enabled, status, language, created_at
 	FROM users
 	WHERE id = ?
 `
 		)
 		.get(id);
+}
+
+export function updateUserLanguage(id, language) {
+	return db
+		.prepare('UPDATE users SET language = ? WHERE id = ?')
+		.run(language, id);
 }
 
 export function getAllUsers() {
