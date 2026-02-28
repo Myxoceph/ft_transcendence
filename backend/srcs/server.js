@@ -1,5 +1,8 @@
 import Fastify from 'fastify';
 import 'dotenv/config';
+import { readFileSync } from 'fs';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import websocket from '@fastify/websocket';
@@ -16,7 +19,15 @@ import messagesRoutes from './routes/messages.js';
 import tournamentsRoutes from './routes/tournaments.js';
 import friendsRoutes from './routes/friends.js';
 
-const fastify = Fastify({ logger: true });
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+const fastify = Fastify({
+	logger: true,
+	https: {
+		key:  readFileSync(join(__dirname, '../certs/key.pem')),
+		cert: readFileSync(join(__dirname, '../certs/cert.pem')),
+	},
+});
 
 await fastify.register(cors, {
 	origin: (origin, cb) => {

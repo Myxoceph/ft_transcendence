@@ -586,19 +586,23 @@ export class ChatScreen {
 
   private renderTypingIndicator(): void {
     if (!this.typingIndicatorEl || !this.activeConv) return;
+    this.typingIndicatorEl.innerHTML = '';
     if (this.typingUserIds.size > 0) {
       const name = this.activeConv.username ?? 'User';
-      this.typingIndicatorEl.innerHTML = `
-        <span class="font-mono text-[9px] text-purple-500 italic">
-          ${name} is typing
-          <span class="inline-flex gap-0.5 ml-1">
-            <span class="animate-bounce" style="animation-delay:0ms">•</span>
-            <span class="animate-bounce" style="animation-delay:120ms">•</span>
-            <span class="animate-bounce" style="animation-delay:240ms">•</span>
-          </span>
-        </span>`;
-    } else {
-      this.typingIndicatorEl.innerHTML = '';
+      const span = document.createElement('span');
+      span.className = 'font-mono text-[9px] text-purple-500 italic';
+      span.textContent = `${name} is typing`;
+      const dots = document.createElement('span');
+      dots.className = 'inline-flex gap-0.5 ml-1';
+      ([0, 120, 240] as const).forEach(delay => {
+        const dot = document.createElement('span');
+        dot.className = 'animate-bounce';
+        dot.style.animationDelay = `${delay}ms`;
+        dot.textContent = '•';
+        dots.appendChild(dot);
+      });
+      span.appendChild(dots);
+      this.typingIndicatorEl.appendChild(span);
     }
   }
 
