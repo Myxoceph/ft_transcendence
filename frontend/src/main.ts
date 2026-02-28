@@ -32,7 +32,6 @@ async function boot(): Promise<void> {
     try {
       const user = await apiGetMe();
       state.set('authUser', user);
-      // Kullanıcının kayıtlı dilini uygula
       if (user.language && user.language !== i18n.locale) {
         i18n.setLocale(user.language as Locale);
       }
@@ -121,7 +120,6 @@ async function boot(): Promise<void> {
 
   router.start();
 
-  // Global ChatService bağlantısı — menüdeyken de mesaj bildirimi çalışsın
   if (isLoggedIn()) {
     ChatService.connect();
     ChatService.on('message', () => {

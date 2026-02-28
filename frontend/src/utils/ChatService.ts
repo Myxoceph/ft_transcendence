@@ -33,6 +33,94 @@ class ChatServiceClass {
   private retryCount       = 0;
   private listeners        = new Map<ChatEventType, Set<ChatListener>>();
 
+  connect(): void {
+    const token = getToken();
+    if (!token) {
+      this.emit('error', 'No auth token');
+      return;
+    }
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) return;
+
+    this.intentionalClose = false;
+    this._open(token);
+  }
+
+  private _open(token: string): void {
+    const url = `ws://${window.location.hostname}:4000/ws?token=${token}`;
+    this.ws = new WebSocket(url);
+
+    this.ws.onopen = () => {
+      this.retryCount = 0;
+      this.emit('connected', undefined);
+    };
+
+    this.ws.onmessage = (ev: MessageEvent) => {
+      try {
+        const data = JSON.parse(ev.data as string);
+        if (data.type === 'welcome') return;
+        if (data.type === 'direct_message') this.emit('message', data as ChatMessage);
+        if (data.type === 'typing')         this.emit('typing',  data as TypingEvent);
+        if (data.type === 'friend:online')  this.emit('friend:online',  data as FriendEvent);
+        if (data.type === 'friend:offline') this.emit('friend:offline', data as FriendEvent);
+        if (data.type === 'friend:request') this.emit('friend:request', data as FriendEvent);
+        if (data.type === 'friend:accepted')this.emit('friend:accepted',data as FriendEvent);
+        if (data.error)                     this.emit('error',   data.error as string);
+      } catch {}
+    };
+
+    this.ws.onclose = () => {
+      this.emit('disconnected', undefined);
+      if (!this.intentionalClose && this.retryCount < this.maxRetries) {
+        this.retryCount++;
+        this.reconnectTimer = setTimeout(() => this._open(token), this.reconnectDelay);
+      }
+    };
+
+    this.ws.onerror = () => {
+      this.emit('error', 'WebSocket error');
+    };
+  }
+
+  disconnect(): void {
+    this.intentionalClose = true;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.ws?.close();
+    this.ws = null;
+    this.retryCount = 0;
+  }
+
+  isConnected(): boolean {
+    return this.ws?.readyState === WebSocket.OPEN;
+  }
+
+  sendMessage(recipientId: number, content: string): void {
+    this._send({ type: 'direct_message', recipientId, content });
+  }
+
+  sendTyping(recipientId: number, isTyping: boolean): void {
+    this._send({ type: 'typing', recipientId, isTyping });
+  }
+
+  private _send(data: object): void {
+    if (!this.isConnected()) {
+      this.emit('error', 'Not connected');
+      return;
+    }
+    this.ws!.send(JSON.stringify(data));
+  }
+
+  on<T = unknown>(event: ChatEventType, cb: ChatListener<T>): () => void {
+    if (!this.listeners.has(event)) this.listeners.set(event, new Set());
+    this.listeners.get(event)!.add(cb as ChatListener);
+    return () => this.listeners.get(event)?.delete(cb as ChatListener);
+  }
+
+  private emit(event: ChatEventType, payload: unknown): void {
+    this.listeners.get(event)?.forEach(cb => cb(payload));
+  }
 }
 
 export const ChatService = new ChatServiceClass();
