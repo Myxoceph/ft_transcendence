@@ -10,4 +10,7 @@ services:
       - .env
     ports:
       - "3000:3000"
+    volumes:
+      - ./backend/srcs/db:/app/srcs/db
+      - ./backend/uploads:/app/uploads
     restart: always
