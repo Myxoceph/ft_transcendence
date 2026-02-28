@@ -1,6 +1,6 @@
 
-export const BASE_URL = `http://${window.location.hostname}:4000`;
-export const WS_BASE  = `ws://${window.location.hostname}:3001`;
+export const BASE_URL = `https://${window.location.hostname}:4000`;
+export const WS_BASE  = `wss://${window.location.hostname}:4000`;
 const TOKEN_KEY = 'pong_auth_token';
 
 export function getToken(): string | null {
