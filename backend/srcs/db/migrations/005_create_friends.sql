@@ -1,8 +1,14 @@
 CREATE TABLE friendships (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
+<<<<<<< Updated upstream
 	user_id INTEGER NOT NULL,
 	friend_id INTEGER NOT NULL,
 	status TEXT NOT NULL DEFAULT 'pending',
+=======
+	requester_id INTEGER NOT NULL,
+	addressee_id INTEGER NOT NULL,
+	status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','blocked')),
+>>>>>>> Stashed changes
 	created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 	updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
 	FOREIGN KEY (user_id) REFERENCES users(id),

@@ -1,0 +1,394 @@
+
+export type Locale = 'en' | 'tr' | 'fr';
+
+export interface Translations {
+  menu_local:       string;
+  menu_tournament:  string;
+  menu_settings:    string;
+  menu_online:      string;
+  menu_chat:        string;
+  menu_insert_coin: string;
+  menu_logout:      string;
+
+  auth_login:             string;
+  auth_register:          string;
+  auth_email:             string;
+  auth_password:          string;
+  auth_username:          string;
+  auth_email_placeholder: string;
+  auth_pass_placeholder:  string;
+  auth_google:            string;
+  auth_or:                string;
+  auth_login_fail:        string;
+  auth_reg_fail:          string;
+  auth_loading:           string;
+
+  profile_setup_title:    string;
+  profile_edit_title:     string;
+  profile_setup_subtitle: string;
+  profile_edit_subtitle:  string;
+  profile_back:           string;
+  profile_uploading:      string;
+  profile_avatar_updated: string;
+  profile_avatar_hint:    string;
+  profile_username_label: string;
+  profile_username_ph:    string;
+  profile_username_rules: string;
+  profile_save_continue:  string;
+  profile_save:           string;
+  profile_saving:         string;
+  profile_save_failed:    string;
+
+  settings_title:    string;
+  settings_display:  string;
+  settings_audio:    string;
+  settings_controls: string;
+  settings_language: string;
+  settings_scanlines: string;
+  settings_crt:      string;
+  settings_fullscreen: string;
+  settings_sfx:      string;
+  settings_music:    string;
+  settings_p1_up:    string;
+  settings_p1_down:  string;
+  settings_p2_up:    string;
+  settings_p2_down:  string;
+  settings_discard:  string;
+  settings_save:     string;
+  settings_toggle_fs: string;
+  settings_press:    string;
+
+  common_on:         string;
+  common_off:        string;
+  common_back:       string;
+  common_connected:  string;
+  common_offline:    string;
+  common_or:         string;
+
+  chat_title:        string;
+  chat_new:          string;
+  chat_type:         string;
+  chat_no_conv:      string;
+  chat_send:         string;
+  chat_esc_back:     string;
+  chat_enter_send:   string;
+  chat_friends:      string;
+  chat_messages:     string;
+  chat_blocked:      string;
+  chat_block:        string;
+  chat_unblock:      string;
+  chat_add_friend:   string;
+  chat_remove:       string;
+  chat_accept:       string;
+  chat_search_users: string;
+  chat_no_friends:   string;
+  chat_pending:      string;
+  chat_sent:         string;
+  chat_failed_msgs:  string;
+
+  tournament_title:  string;
+}
+
+const en: Translations = {
+  menu_local:       'LOCAL MULTIPLAYER',
+  menu_tournament:  'TOURNAMENT MODE',
+  menu_settings:    'SETTINGS',
+  menu_online:      'ONLINE MULTIPLAYER',
+  menu_chat:        'LIVE CHAT',
+  menu_insert_coin: '— INSERT COIN —',
+  menu_logout:      '[LOGOUT]',
+
+  auth_login:             'LOGIN',
+  auth_register:          'REGISTER',
+  auth_email:             'EMAIL',
+  auth_password:          'PASSWORD',
+  auth_username:          'USERNAME',
+  auth_email_placeholder: 'your@email.com',
+  auth_pass_placeholder:  '••••••••',
+  auth_google:            'CONTINUE WITH GOOGLE',
+  auth_or:                'OR',
+  auth_login_fail:        'Login failed',
+  auth_reg_fail:          'Registration failed',
+  auth_loading:           'LOADING...',
+
+  profile_setup_title:    'SETUP PROFILE',
+  profile_edit_title:     'EDIT PROFILE',
+  profile_setup_subtitle: 'Choose a username to get started.',
+  profile_edit_subtitle:  'Update your display name or avatar.',
+  profile_back:           '← BACK TO MENU',
+  profile_uploading:      'UPLOADING...',
+  profile_avatar_updated: '✓ AVATAR UPDATED',
+  profile_avatar_hint:    'JPEG · PNG · GIF · WEBP · MAX 5MB',
+  profile_username_label: 'USERNAME',
+  profile_username_ph:    'your_alias',
+  profile_username_rules: '3–20 chars · a-z A-Z 0-9 _ -',
+  profile_save_continue:  'CONTINUE →',
+  profile_save:           'SAVE',
+  profile_saving:         'SAVING...',
+  profile_save_failed:    'SAVE FAILED',
+
+  settings_title:    'SETTINGS',
+  settings_display:  'DISPLAY',
+  settings_audio:    'AUDIO',
+  settings_controls: 'CONTROLS',
+  settings_language: 'LANGUAGE',
+  settings_scanlines: 'Scanlines',
+  settings_crt:      'CRT Effect',
+  settings_fullscreen: 'Fullscreen',
+  settings_sfx:      'SFX Volume',
+  settings_music:    'Music Volume',
+  settings_p1_up:    'Player 1 Up',
+  settings_p1_down:  'Player 1 Down',
+  settings_p2_up:    'Player 2 Up',
+  settings_p2_down:  'Player 2 Down',
+  settings_discard:  'DISCARD',
+  settings_save:     'SAVE & RETURN',
+  settings_toggle_fs: 'TOGGLE [F]',
+  settings_press:    '[ PRESS ]',
+
+  common_on:         'ON',
+  common_off:        'OFF',
+  common_back:       '◀ BACK',
+  common_connected:  '⬤ CONNECTED',
+  common_offline:    '● OFFLINE',
+  common_or:         'OR',
+
+  chat_title:        'LIVE CHAT',
+  chat_new:          '+ NEW',
+  chat_type:         'Type a message...',
+  chat_no_conv:      'No conversations yet.\nClick + NEW to start one.',
+  chat_send:         'SEND',
+  chat_esc_back:     '[ESC] to go back',
+  chat_enter_send:   '[ENTER] to send',
+  chat_friends:      'FRIENDS',
+  chat_messages:     'MESSAGES',
+  chat_blocked:      'BLOCKED',
+  chat_block:        'BLOCK',
+  chat_unblock:      'UNBLOCK',
+  chat_add_friend:   'ADD FRIEND',
+  chat_remove:       'REMOVE',
+  chat_accept:       'ACCEPT',
+  chat_search_users: 'Search users...',
+  chat_no_friends:   'No friends yet.\nOpen a chat and add people!',
+  chat_pending:      'PENDING',
+  chat_sent:         'SENT',
+  chat_failed_msgs:  'Failed to load messages',
+
+  tournament_title:  'TOURNAMENT',
+};
+
+const tr: Translations = {
+  menu_local:       'YEREL ÇOKLU OYUNCU',
+  menu_tournament:  'TURNUVA MODU',
+  menu_settings:    'AYARLAR',
+  menu_online:      'ÇEVRIMIÇI ÇOKLU OYUNCU',
+  menu_chat:        'CANLI SOHBET',
+  menu_insert_coin: '— PARA YATIRIN —',
+  menu_logout:      '[ÇIKIŞ]',
+
+  auth_login:             'GİRİŞ',
+  auth_register:          'KAYIT OL',
+  auth_email:             'E-POSTA',
+  auth_password:          'ŞİFRE',
+  auth_username:          'KULLANICI ADI',
+  auth_email_placeholder: 'eposta@adresin.com',
+  auth_pass_placeholder:  '••••••••',
+  auth_google:            'GOOGLE İLE DEVAM ET',
+  auth_or:                'VEYA',
+  auth_login_fail:        'Giriş başarısız',
+  auth_reg_fail:          'Kayıt başarısız',
+  auth_loading:           'YÜKLENİYOR...',
+
+  profile_setup_title:    'PROFİL OLUŞTUR',
+  profile_edit_title:     'PROFİL DÜZENLE',
+  profile_setup_subtitle: 'Başlamak için bir kullanıcı adı seçin.',
+  profile_edit_subtitle:  'Görünen adınızı ya da avatarınızı güncelleyin.',
+  profile_back:           '← MENÜYE DÖN',
+  profile_uploading:      'YÜKLENİYOR...',
+  profile_avatar_updated: '✓ AVATAR GÜNCELLENDİ',
+  profile_avatar_hint:    'JPEG · PNG · GIF · WEBP · MAKS 5MB',
+  profile_username_label: 'KULLANICI ADI',
+  profile_username_ph:    'takma_adın',
+  profile_username_rules: '3–20 karakter · a-z A-Z 0-9 _ -',
+  profile_save_continue:  'DEVAM ET →',
+  profile_save:           'KAYDET',
+  profile_saving:         'KAYDEDİLİYOR...',
+  profile_save_failed:    'KAYIT BAŞARISIZ',
+
+  settings_title:    'AYARLAR',
+  settings_display:  'EKRAN',
+  settings_audio:    'SES',
+  settings_controls: 'KONTROLLER',
+  settings_language: 'DİL',
+  settings_scanlines: 'Tarama Çizgileri',
+  settings_crt:      'CRT Efekti',
+  settings_fullscreen: 'Tam Ekran',
+  settings_sfx:      'Efekt Sesi',
+  settings_music:    'Müzik Sesi',
+  settings_p1_up:    'Oyuncu 1 Yukarı',
+  settings_p1_down:  'Oyuncu 1 Aşağı',
+  settings_p2_up:    'Oyuncu 2 Yukarı',
+  settings_p2_down:  'Oyuncu 2 Aşağı',
+  settings_discard:  'İPTAL',
+  settings_save:     'KAYDET & ÇIKIŞ',
+  settings_toggle_fs: 'GEÇIŞ YAP [F]',
+  settings_press:    '[ BASIN ]',
+
+  common_on:         'AÇ',
+  common_off:        'KAPAT',
+  common_back:       '◀ GERİ',
+  common_connected:  '⬤ BAĞLI',
+  common_offline:    '● ÇEVRIMDIŞI',
+  common_or:         'VEYA',
+
+  chat_title:        'CANLI SOHBET',
+  chat_new:          '+ YENİ',
+  chat_type:         'Mesaj yazın...',
+  chat_no_conv:      'Henüz sohbet yok.\n+ YENİ ile başla.',
+  chat_send:         'GÖNDER',
+  chat_esc_back:     '[ESC] geri dön',
+  chat_enter_send:   '[ENTER] gönder',
+  chat_friends:      'ARKADAŞLAR',
+  chat_messages:     'MESAJLAR',
+  chat_blocked:      'ENGELLENDİ',
+  chat_block:        'ENGELLE',
+  chat_unblock:      'ENGELİ KALDIR',
+  chat_add_friend:   'ARKADAŞ EKLE',
+  chat_remove:       'KALDIR',
+  chat_accept:       'KABUL ET',
+  chat_search_users: 'Kullanıcı ara...',
+  chat_no_friends:   'Henüz arkadaşın yok.\nSohbet aç ve arkadaş ekle!',
+  chat_pending:      'BEKLİYOR',
+  chat_sent:         'GÖNDERİLDİ',
+  chat_failed_msgs:  'Mesajlar yüklenemedi',
+
+  tournament_title:  'TURNUVA',
+};
+
+const fr: Translations = {
+  menu_local:       'MULTIJOUEUR LOCAL',
+  menu_tournament:  'MODE TOURNOI',
+  menu_settings:    'PARAMÈTRES',
+  menu_online:      'MULTIJOUEUR EN LIGNE',
+  menu_chat:        'CHAT EN DIRECT',
+  menu_insert_coin: '— INSÉREZ UNE PIÈCE —',
+  menu_logout:      '[DÉCONNEXION]',
+
+  auth_login:             'CONNEXION',
+  auth_register:          "S'INSCRIRE",
+  auth_email:             'E-MAIL',
+  auth_password:          'MOT DE PASSE',
+  auth_username:          "NOM D'UTILISATEUR",
+  auth_email_placeholder: 'votre@email.com',
+  auth_pass_placeholder:  '••••••••',
+  auth_google:            'CONTINUER AVEC GOOGLE',
+  auth_or:                'OU',
+  auth_login_fail:        'Échec de la connexion',
+  auth_reg_fail:          "Échec de l'inscription",
+  auth_loading:           'CHARGEMENT...',
+
+  profile_setup_title:    'CONFIGURER LE PROFIL',
+  profile_edit_title:     'MODIFIER LE PROFIL',
+  profile_setup_subtitle: 'Choisissez un nom pour commencer.',
+  profile_edit_subtitle:  'Mettez à jour votre nom ou avatar.',
+  profile_back:           '← RETOUR AU MENU',
+  profile_uploading:      'TÉLÉCHARGEMENT...',
+  profile_avatar_updated: '✓ AVATAR MIS À JOUR',
+  profile_avatar_hint:    'JPEG · PNG · GIF · WEBP · MAX 5MB',
+  profile_username_label: "NOM D'UTILISATEUR",
+  profile_username_ph:    'votre_pseudo',
+  profile_username_rules: '3–20 caract. · a-z A-Z 0-9 _ -',
+  profile_save_continue:  'CONTINUER →',
+  profile_save:           'SAUVEGARDER',
+  profile_saving:         'SAUVEGARDE...',
+  profile_save_failed:    'ÉCHEC DE LA SAUVEGARDE',
+
+  settings_title:    'PARAMÈTRES',
+  settings_display:  'AFFICHAGE',
+  settings_audio:    'AUDIO',
+  settings_controls: 'COMMANDES',
+  settings_language: 'LANGUE',
+  settings_scanlines: 'Lignes de balayage',
+  settings_crt:      'Effet CRT',
+  settings_fullscreen: 'Plein écran',
+  settings_sfx:      'Volume effets',
+  settings_music:    'Volume musique',
+  settings_p1_up:    'Joueur 1 Haut',
+  settings_p1_down:  'Joueur 1 Bas',
+  settings_p2_up:    'Joueur 2 Haut',
+  settings_p2_down:  'Joueur 2 Bas',
+  settings_discard:  'ANNULER',
+  settings_save:     'SAUVEGARDER',
+  settings_toggle_fs: 'BASCULER [F]',
+  settings_press:    '[ APPUYER ]',
+
+  common_on:         'OUI',
+  common_off:        'NON',
+  common_back:       '◀ RETOUR',
+  common_connected:  '⬤ CONNECTÉ',
+  common_offline:    '● HORS LIGNE',
+  common_or:         'OU',
+
+  chat_title:        'CHAT EN DIRECT',
+  chat_new:          '+ NOUVEAU',
+  chat_type:         'Tapez un message...',
+  chat_no_conv:      'Aucune conversation.\nCliquez sur + NOUVEAU.',
+  chat_send:         'ENVOYER',
+  chat_esc_back:     '[ESC] retour',
+  chat_enter_send:   '[ENTRÉE] envoyer',
+  chat_friends:      'AMIS',
+  chat_messages:     'MESSAGES',
+  chat_blocked:      'BLOQUÉ',
+  chat_block:        'BLOQUER',
+  chat_unblock:      'DÉBLOQUER',
+  chat_add_friend:   'AJOUTER AMI',
+  chat_remove:       'SUPPRIMER',
+  chat_accept:       'ACCEPTER',
+  chat_search_users: 'Rechercher...',
+  chat_no_friends:   'Pas encore d\'amis.\nOuvrez un chat et ajoutez des personnes!',
+  chat_pending:      'EN ATTENTE',
+  chat_sent:         'ENVOYÉ',
+  chat_failed_msgs:  'Impossible de charger les messages',
+
+  tournament_title:  'TOURNOI',
+};
+
+const LOCALES: Record<Locale, Translations> = { en, tr, fr };
+const STORAGE_KEY = 'pong_locale';
+const LOCALE_NAMES: Record<Locale, string> = { en: 'English', tr: 'Türkçe', fr: 'Français' };
+
+type ChangeListener = () => void;
+
+class I18n {
+  private _locale: Locale;
+  private _listeners: Set<ChangeListener> = new Set();
+
+  constructor() {
+    const saved = localStorage.getItem(STORAGE_KEY) as Locale | null;
+    this._locale = saved && saved in LOCALES ? saved : 'en';
+  }
+
+  get locale(): Locale { return this._locale; }
+
+  t(key: keyof Translations): string {
+    return LOCALES[this._locale][key] ?? LOCALES['en'][key] ?? key;
+  }
+
+  setLocale(locale: Locale): void {
+    if (locale === this._locale) return;
+    this._locale = locale;
+    localStorage.setItem(STORAGE_KEY, locale);
+    [...this._listeners].forEach(fn => fn());
+  }
+
+  on(listener: ChangeListener): () => void {
+    this._listeners.add(listener);
+    return () => this._listeners.delete(listener);
+  }
+
+  get locales(): Array<{ value: Locale; label: string }> {
+    return (Object.keys(LOCALES) as Locale[]).map(v => ({ value: v, label: LOCALE_NAMES[v] }));
+  }
+}
+
+export const i18n = new I18n();

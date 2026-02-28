@@ -53,6 +53,7 @@ export interface AppState {
   gameMode: 'local' | 'tournament' | 'online' | null;
   isPaused: boolean;
   authUser: AuthUser | null;
+  unreadCount: number;
 }
 
 type StateListener<K extends keyof AppState> = (value: AppState[K]) => void;
@@ -94,6 +95,7 @@ export class StateManager {
     gameMode: null,
     isPaused: false,
     authUser: null,
+    unreadCount: 0,
   };
 
   private listeners: Map<keyof AppState, Set<StateListener<any>>> = new Map();

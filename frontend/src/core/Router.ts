@@ -15,7 +15,10 @@ export class Router {
 
   constructor() {
     window.addEventListener('hashchange', () => this.handleRoute());
-    window.addEventListener('load', () => this.handleRoute());
+  }
+
+  start(): void {
+    this.handleRoute();
   }
 
   register(path: string, handler: RouteHandler): this {

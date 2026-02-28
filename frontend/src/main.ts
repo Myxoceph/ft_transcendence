@@ -1,9 +1,3 @@
-
-// main.ts / transcendence application entry point.
-// Router, mounts screens, and applies initial settings.
- 
-
-
 import { Router } from './core/Router.js';
 import { state } from './core/StateManager.js';
 import { MenuScreen } from './screens/MenuScreen.js';
@@ -13,7 +7,10 @@ import { SettingsScreen } from './screens/SettingsScreen.js';
 import { AuthScreen } from './screens/AuthScreen.js';
 import { ProfileScreen } from './screens/ProfileScreen.js';
 import { ChatScreen } from './screens/ChatScreen.js';
-import { isLoggedIn, apiGetMe, clearToken } from './utils/api.js';
+import { isLoggedIn, apiGetMe, clearToken, apiGetUnreadCount } from './utils/api.js';
+import { ChatService } from './utils/ChatService.js';
+import { i18n } from './core/i18n.js';
+import type { Locale } from './core/i18n.js';
 
 async function boot(): Promise<void> {
   state.loadSettings();
@@ -35,6 +32,10 @@ async function boot(): Promise<void> {
     try {
       const user = await apiGetMe();
       state.set('authUser', user);
+      // Kullanıcının kayıtlı dilini uygula
+      if (user.language && user.language !== i18n.locale) {
+        i18n.setLocale(user.language as Locale);
+      }
     } catch {
       clearToken();
     }
@@ -92,11 +93,10 @@ async function boot(): Promise<void> {
         const user = state.get('authUser')!;
         profileScreen.setMode(user.username ? 'edit' : 'setup');
         show(profileScreen);
-      }, /* allowWithoutUsername */ true);
+      }, true);
     })
     .register('/menu', () => requireAuth(() => show(menuScreen)))
     .register('/game', () => requireAuth(() => {
-      // Guard: must have a game mode
       if (!state.get('gameMode')) {
         router.navigate('/menu');
         return;
@@ -119,6 +119,26 @@ async function boot(): Promise<void> {
       router.navigate(user.username ? '/menu' : '/profile');
     });
 
+  router.start();
+
+  // Global ChatService bağlantısı — menüdeyken de mesaj bildirimi çalışsın
+  if (isLoggedIn()) {
+    ChatService.connect();
+    ChatService.on('message', () => {
+      apiGetUnreadCount().then(({ count }) => {
+        state.set('unreadCount', count);
+      }).catch(() => {});
+    });
+  }
+  state.on('authUser', (user) => {
+    if (user) {
+      ChatService.connect();
+    } else {
+      ChatService.disconnect();
+      state.set('unreadCount', 0);
+    }
+  });
+
   window.addEventListener('keydown', (e) => {
     if (e.key?.toLowerCase() === 'f') {
       if (!['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName ?? '')) {
@@ -136,9 +156,9 @@ function applySettings(root: HTMLElement): void {
 
 function toggleFullscreen(): void {
   if (document.fullscreenElement) {
-    document.exitFullscreen().catch(() => { /* ignore */ });
+    document.exitFullscreen().catch(() => {});
   } else {
-    document.documentElement.requestFullscreen().catch(() => { /* ignore */ });
+    document.documentElement.requestFullscreen().catch(() => {});
   }
 }
 

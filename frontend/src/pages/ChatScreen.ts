@@ -1,10 +1,1066 @@
-
 import { Router } from '../core/Router.js';
 import { state } from '../core/StateManager.js';
+import { BASE_URL } from '../utils/api.js';
 
+import {
+  apiGetConversations,
+  apiGetMessages,
+  apiMarkRead,
+  apiGetUsers,
+  apiGetUnreadCount,
+} from '../utils/api.js';
+
+import { ChatService, ChatMessage, TypingEvent } from '../utils/ChatService.js';
+import type { FriendEvent } from '../utils/ChatService.js';
+import type { Conversation, UserSummary, Friend, FriendRequest, FriendStatus } from '../utils/api.js';
+import { i18n } from '../core/i18n.js';
+
+import {
+  apiGetFriends,
+  apiGetFriendRequests,
+  apiGetFriendStatus,
+  apiSendFriendRequest,
+  apiAcceptFriendRequest,
+  apiRemoveFriend,
+  apiBlockUser,
+  apiUnblockUser,
+} from '../utils/api.js';
 
 export class ChatScreen {
   private router: Router;
   private el: HTMLDivElement;
 
+  private conversations: Conversation[] = [];
+  private activeConv: Conversation | null = null;
+  private messages: ChatMessage[] = [];
+  private typingTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  private typingUserIds = new Set<number>();
+  private inputTypingTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private activeTab: 'messages' | 'friends' = 'messages';
+  private friends: Friend[] = [];
+  private friendRequests: { incoming: FriendRequest[]; sent: FriendRequest[] } = { incoming: [], sent: [] };
+  private activeConvStatus: FriendStatus = 'none';
+
+  private convListEl: HTMLDivElement | null = null;
+  private msgPaneEl: HTMLDivElement | null = null;
+  private msgListEl: HTMLDivElement | null = null;
+  private typingIndicatorEl: HTMLDivElement | null = null;
+  private msgInput: HTMLInputElement | null = null;
+  private headerNameEl: HTMLSpanElement | null = null;
+  private headerStatusEl: HTMLSpanElement | null = null;
+  private emptyRightEl: HTMLDivElement | null = null;
+  private newChatOverlay: HTMLDivElement | null = null;
+  private statusDotEl: HTMLSpanElement | null = null;
+  private reqBadgeEl: HTMLSpanElement | null = null;
+  private actionBarEl: HTMLDivElement | null = null;
+  private friendsTabEl: HTMLDivElement | null = null;
+  private connBadgeEl: HTMLSpanElement | null = null;
+
+  private unsubs: Array<() => void> = [];
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private keyHandler: ((e: KeyboardEvent) => void) | null = null;
+  private _unsubI18n: (() => void) | null = null;
+  private _container: HTMLElement | null = null;
+
+  constructor(router: Router) {
+    this.router = router;
+    this.el = document.createElement('div');
+  }
+
+  mount(container: HTMLElement): void {
+    this._unsubI18n?.();
+    this._unsubI18n = null;
+    this._container = container;
+    this.el.innerHTML = '';
+    this.el.className = [
+      'relative w-full h-full flex flex-col',
+      'bg-[#1F1135] overflow-hidden',
+    ].join(' ');
+
+    this.el.appendChild(this.buildHeader());
+
+    const body = document.createElement('div');
+    body.className = 'flex flex-1 overflow-hidden';
+    body.appendChild(this.buildLeftPanel());
+    body.appendChild(this.buildRightPanel());
+    this.el.appendChild(body);
+
+    container.appendChild(this.el);
+
+    ChatService.connect();
+    this.unsubs.push(
+      ChatService.on<ChatMessage>('message', (msg) => this.onIncomingMessage(msg)),
+      ChatService.on<TypingEvent>('typing',  (ev)  => this.onTypingEvent(ev)),
+      ChatService.on<FriendEvent>('friend:online',  (ev) => this.onFriendPresence(ev.user_id, true)),
+      ChatService.on<FriendEvent>('friend:offline', (ev) => this.onFriendPresence(ev.user_id, false)),
+      ChatService.on<FriendEvent>('friend:request', ()  => { this.loadFriends().catch(() => {}); }),
+      ChatService.on<FriendEvent>('friend:accepted',()  => { this.loadFriends().catch(() => {}); }),
+      ChatService.on('connected',    () => { if (this.connBadgeEl) this.updateConnBadge(this.connBadgeEl); }),
+      ChatService.on('disconnected', () => { if (this.connBadgeEl) this.updateConnBadge(this.connBadgeEl); }),
+    );
+
+    this.loadConversations();
+    this.loadFriends().catch(() => {});
+
+    this.pollTimer = setInterval(() => this.loadConversations(), 10_000);
+
+    this.keyHandler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !this.newChatOverlay) {
+        this.router.navigate('/menu');
+      }
+    };
+    window.addEventListener('keydown', this.keyHandler);
+
+    this._unsubI18n = i18n.on(() => {
+      const headerEl = this.el.querySelector('[data-role="chat-header"]') as HTMLDivElement | null;
+      if (headerEl) {
+        const newHeader = this.buildHeader();
+        headerEl.replaceWith(newHeader);
+      }
+    });
+  }
+
+  unmount(): void {
+    this.unsubs.forEach(fn => fn());
+    this.unsubs = [];
+    if (this.pollTimer) { clearInterval(this.pollTimer); this.pollTimer = null; }
+    if (this.keyHandler) { window.removeEventListener('keydown', this.keyHandler); this.keyHandler = null; }
+    this.newChatOverlay?.remove();
+    this.newChatOverlay = null;
+    this.el.remove();
+    this.activeConv = null;
+    this.messages = [];
+    this.typingTimers.forEach(t => clearTimeout(t));
+    this.typingTimers.clear();
+    this.typingUserIds.clear();
+  }
+
+
+  private buildHeader(): HTMLDivElement {
+    const h = document.createElement('div');
+    h.className = [
+      'flex items-center justify-between px-4 py-3',
+      'border-b border-purple-900/50',
+      'flex-shrink-0',
+    ].join(' ');
+
+    const left = document.createElement('div');
+    left.className = 'flex items-center gap-3';
+
+    const backBtn = document.createElement('button');
+    backBtn.className = 'font-pixel text-[8px] text-purple-500 hover:text-purple-200 transition-colors duration-150 focus:outline-none';
+    backBtn.textContent = '◀ BACK';
+    backBtn.addEventListener('click', () => this.router.navigate('/menu'));
+    left.appendChild(backBtn);
+
+    const title = document.createElement('span');
+    title.className = 'font-pixel text-sm text-purple-300 tracking-widest';
+    title.textContent = 'LIVE CHAT';
+    left.appendChild(title);
+
+    const connBadge = document.createElement('span');
+    connBadge.id = 'chat-conn-badge';
+    connBadge.className = 'font-mono text-[9px] text-green-400 border border-green-700 rounded px-1 py-0 leading-tight';
+    connBadge.textContent = '⬤ CONNECTED';
+    this.connBadgeEl = connBadge;
+    this.updateConnBadge(connBadge);
+    left.appendChild(connBadge);
+
+    h.appendChild(left);
+
+    const hint = document.createElement('span');
+    hint.className = 'font-mono text-[9px] text-purple-800 hidden sm:block';
+    hint.textContent = '[ESC] to go back  •  [ENTER] to send';
+    h.appendChild(hint);
+
+    return h;
+  }
+
+  private updateConnBadge(el: HTMLSpanElement): void {
+    if (ChatService.isConnected()) {
+      el.textContent = i18n.t('common_connected');
+      el.className = 'font-mono text-[9px] text-green-400 border border-green-700 rounded px-1 py-0 leading-tight';
+    } else {
+      el.textContent = i18n.t('common_offline');
+      el.className = 'font-mono text-[9px] text-red-400 border border-red-800 rounded px-1 py-0 leading-tight';
+    }
+  }
+
+
+  private buildLeftPanel(): HTMLDivElement {
+    const panel = document.createElement('div');
+    panel.className = [
+      'flex flex-col',
+      'w-64 flex-shrink-0',
+      'border-r border-purple-900/50',
+      'overflow-hidden',
+    ].join(' ');
+
+    const tabBar = document.createElement('div');
+    tabBar.className = 'flex border-b border-purple-900/50 flex-shrink-0';
+
+    const makeTabBtn = (label: string, tab: 'messages' | 'friends') => {
+      const btn = document.createElement('button');
+      btn.className = this.tabBtnClass(tab);
+      btn.addEventListener('click', () => this.switchTab(tab));
+      return btn;
+    };
+
+    const msgTab = makeTabBtn('MSGS', 'messages');
+    msgTab.textContent = i18n.t('chat_messages');
+
+    const frTab = document.createElement('button');
+    frTab.className = this.tabBtnClass('friends');
+    frTab.addEventListener('click', () => this.switchTab('friends'));
+    const frTabLabel = document.createElement('span');
+    frTabLabel.textContent = i18n.t('chat_friends');
+    const reqBadge = document.createElement('span');
+    reqBadge.className = 'ml-1 min-w-[16px] h-4 px-0.5 rounded-full bg-red-500 text-[7px] font-pixel text-white items-center justify-center hidden';
+    this.reqBadgeEl = reqBadge;
+    frTab.append(frTabLabel, reqBadge);
+
+    const newChatBtn = document.createElement('button');
+    newChatBtn.className = [
+      'ml-auto font-pixel text-[8px] px-2 my-1 mr-1',
+      'bg-purple-800/40 hover:bg-purple-700/60',
+      'text-purple-300 hover:text-purple-100',
+      'border border-purple-700 hover:border-purple-400',
+      'rounded transition-all duration-150 focus:outline-none',
+    ].join(' ');
+    newChatBtn.textContent = '+';
+    newChatBtn.title = 'New chat';
+    newChatBtn.addEventListener('click', () => this.openNewChatOverlay());
+
+    tabBar.append(msgTab, frTab, newChatBtn);
+    panel.appendChild(tabBar);
+
+    const list = document.createElement('div');
+    list.className = 'flex-1 overflow-y-auto scrollbar-thin';
+    this.convListEl = list;
+
+    const friendsPanel = document.createElement('div');
+    friendsPanel.className = 'flex-1 overflow-y-auto scrollbar-thin hidden';
+    this.friendsTabEl = friendsPanel;
+
+    panel.appendChild(list);
+    panel.appendChild(friendsPanel);
+
+    return panel;
+  }
+
+
+  private buildRightPanel(): HTMLDivElement {
+    const panel = document.createElement('div');
+    panel.className = 'flex flex-col flex-1 overflow-hidden';
+    this.msgPaneEl = panel;
+
+    const empty = document.createElement('div');
+    empty.className = 'flex flex-col items-center justify-center flex-1 gap-3 text-center px-6';
+    this.emptyRightEl = empty;
+
+    const emptyIcon = document.createElement('div');
+    emptyIcon.className = 'text-5xl opacity-20';
+    emptyIcon.textContent = '💬';
+    const emptyText = document.createElement('p');
+    emptyText.className = 'font-pixel text-[9px] text-purple-600 leading-relaxed uppercase tracking-widest';
+    emptyText.textContent = 'Select a conversation\nor start a new one';
+    empty.append(emptyIcon, emptyText);
+    panel.appendChild(empty);
+
+    return panel;
+  }
+
+
+  private openConversation(conv: Conversation): void {
+    if (this.activeConv?.user_id === conv.user_id) return;
+    this.activeConv = conv;
+    this.messages = [];
+    this.typingUserIds.clear();
+
+    if (!this.msgPaneEl) return;
+    this.msgPaneEl.innerHTML = '';
+
+    const th = this.buildThreadHeader(conv);
+    this.msgPaneEl.appendChild(th);
+
+    const msgScroll = document.createElement('div');
+    msgScroll.className = 'flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-2 scrollbar-thin';
+    this.msgListEl = msgScroll;
+    this.msgPaneEl.appendChild(msgScroll);
+
+    const ti = document.createElement('div');
+    ti.className = 'h-5 px-4 flex items-center';
+    this.typingIndicatorEl = ti;
+    this.msgPaneEl.appendChild(ti);
+
+    this.msgPaneEl.appendChild(this.buildInputBar(conv));
+
+    this.loadMessages(conv);
+
+    apiMarkRead(conv.user_id).then(() => {
+      apiGetUnreadCount().then(({ count }) => state.set('unreadCount', count)).catch(() => {});
+    }).catch(() => {});
+    const c = this.conversations.find(c => c.user_id === conv.user_id);
+    if (c) c.unread_count = 0;
+    this.renderConvList();
+    this.refreshFriendStatus(conv.user_id).catch(() => {});
+  }
+
+  private buildThreadHeader(conv: Conversation): HTMLDivElement {
+    const h = document.createElement('div');
+    h.className = 'flex items-center gap-3 px-4 py-3 border-b border-purple-900/50 flex-shrink-0';
+
+    const av = this.buildAvatar(conv.avatar_url, conv.username ?? 'U', 'w-9 h-9');
+    h.appendChild(av);
+
+    const info = document.createElement('div');
+    info.className = 'flex flex-col';
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'font-pixel text-xs text-purple-200';
+    nameEl.textContent = conv.username ?? `User #${conv.user_id}`;
+    this.headerNameEl = nameEl;
+
+    const statusEl = document.createElement('span');
+    statusEl.className = 'font-mono text-[9px] flex items-center gap-1';
+    const dot = document.createElement('span');
+    dot.className = conv.status === 'online' ? 'text-green-400' : 'text-gray-500';
+    dot.textContent = '⬤';
+    this.statusDotEl = dot;
+    const statText = document.createElement('span');
+    statText.className = conv.status === 'online' ? 'text-green-400' : 'text-gray-500';
+    statText.textContent = conv.status === 'online' ? 'Online' : 'Offline';
+    this.headerStatusEl = statText;
+    statusEl.append(dot, statText);
+
+    info.append(nameEl, statusEl);
+    h.appendChild(info);
+
+    const spacer = document.createElement('div');
+    spacer.className = 'flex-1';
+    h.appendChild(spacer);
+    const actionBar = document.createElement('div');
+    actionBar.className = 'flex gap-1 flex-wrap justify-end';
+    this.actionBarEl = actionBar;
+    h.appendChild(actionBar);
+
+    return h;
+  }
+
+  private buildInputBar(conv: Conversation): HTMLDivElement {
+    const bar = document.createElement('div');
+    bar.className = [
+      'flex items-center gap-2 px-4 py-3',
+      'border-t border-purple-900/50 flex-shrink-0',
+    ].join(' ');
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = `Message ${conv.username ?? 'user'}…`;
+    input.className = [
+      'flex-1 bg-purple-950/40 border border-purple-800/60',
+      'rounded px-3 py-2 font-mono text-xs text-purple-100',
+      'placeholder-purple-700 focus:outline-none focus:border-purple-500',
+      'transition-colors duration-150',
+    ].join(' ');
+    this.msgInput = input;
+
+    input.addEventListener('input', () => {
+      ChatService.sendTyping(conv.user_id, true);
+      if (this.inputTypingTimer) clearTimeout(this.inputTypingTimer);
+      this.inputTypingTimer = setTimeout(() => {
+        ChatService.sendTyping(conv.user_id, false);
+      }, 1200);
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); this.sendMessage(); }
+    });
+
+    const sendBtn = document.createElement('button');
+    sendBtn.className = [
+      'flex-shrink-0 px-4 py-2 font-pixel text-[8px]',
+      'bg-purple-700 hover:bg-purple-600 active:bg-purple-800',
+      'border border-purple-500 hover:border-purple-300',
+      'text-purple-100 rounded transition-all duration-150 focus:outline-none',
+    ].join(' ');
+    sendBtn.textContent = i18n.t('chat_send');
+    sendBtn.addEventListener('click', () => this.sendMessage());
+
+    bar.append(input, sendBtn);
+    input.focus();
+    return bar;
+  }
+
+
+  private async loadConversations(): Promise<void> {
+    try {
+      const { conversations } = await apiGetConversations();
+      this.conversations = conversations;
+      this.renderConvList();
+    } catch {
+    }
+  }
+
+  private async loadMessages(conv: Conversation): Promise<void> {
+    if (!this.msgListEl) return;
+    try {
+      const { messages } = await apiGetMessages(conv.user_id, 50, 0);
+      this.messages = messages.slice().reverse();
+      this.renderMessages();
+    } catch {
+      this.msgListEl.innerHTML = `<p class="font-mono text-xs text-red-400">${i18n.t('chat_failed_msgs')}</p>`;
+    }
+  }
+
+
+  private renderConvList(): void {
+    if (!this.convListEl) return;
+    this.convListEl.innerHTML = '';
+
+    if (this.conversations.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'px-4 py-6 text-center font-mono text-[10px] text-purple-700';
+      empty.textContent = i18n.t('chat_no_conv');
+      this.convListEl.appendChild(empty);
+      return;
+    }
+
+    for (const conv of this.conversations) {
+      const row = this.buildConvRow(conv);
+      this.convListEl.appendChild(row);
+    }
+  }
+
+  private buildConvRow(conv: Conversation): HTMLButtonElement {
+    const isActive = this.activeConv?.user_id === conv.user_id;
+    const btn = document.createElement('button');
+    btn.className = [
+      'w-full flex items-center gap-3 px-3 py-2.5 text-left',
+      'transition-colors duration-100 focus:outline-none border-b border-purple-900/30',
+      isActive
+        ? 'bg-purple-800/30 border-l-2 border-l-purple-500'
+        : 'hover:bg-purple-900/20 border-l-2 border-l-transparent',
+    ].join(' ');
+
+    const avWrap = document.createElement('div');
+    avWrap.className = 'relative flex-shrink-0';
+    const av = this.buildAvatar(conv.avatar_url, conv.username ?? 'U', 'w-8 h-8');
+    avWrap.appendChild(av);
+    if (conv.status === 'online') {
+      const dot = document.createElement('span');
+      dot.className = 'absolute bottom-0 right-0 w-2 h-2 bg-green-400 rounded-full border border-[#1F1135]';
+      avWrap.appendChild(dot);
+    }
+    btn.appendChild(avWrap);
+
+    const textWrap = document.createElement('div');
+    textWrap.className = 'flex-1 min-w-0';
+
+    const topRow = document.createElement('div');
+    topRow.className = 'flex items-center justify-between';
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'font-pixel text-[9px] text-purple-200 truncate';
+    nameSpan.textContent = conv.username ?? `User #${conv.user_id}`;
+    const timeSpan = document.createElement('span');
+    timeSpan.className = 'font-mono text-[8px] text-purple-700 flex-shrink-0';
+    timeSpan.textContent = conv.last_message_at ? this.relTime(conv.last_message_at) : '';
+    topRow.append(nameSpan, timeSpan);
+
+    const preview = document.createElement('div');
+    preview.className = 'flex items-center justify-between mt-0.5';
+    const previewText = document.createElement('span');
+    previewText.className = 'font-mono text-[9px] text-purple-600 truncate';
+    previewText.textContent = conv.last_message ?? '';
+    preview.appendChild(previewText);
+
+    if (conv.unread_count > 0) {
+      const badge = document.createElement('span');
+      badge.className = 'flex-shrink-0 ml-1 min-w-[16px] h-4 px-1 rounded-full bg-purple-500 text-[8px] font-pixel text-white flex items-center justify-center';
+      badge.textContent = String(conv.unread_count > 99 ? '99+' : conv.unread_count);
+      preview.appendChild(badge);
+    }
+
+    textWrap.append(topRow, preview);
+    btn.appendChild(textWrap);
+
+    btn.addEventListener('click', () => {
+      this.openConversation(conv);
+      this.renderConvList(); 
+    });
+
+    return btn;
+  }
+
+  private renderMessages(): void {
+    const el = this.msgListEl;
+    if (!el) return;
+    el.innerHTML = '';
+
+    const me = state.get('authUser');
+    const myId = me?.id ?? -1;
+
+    for (const msg of this.messages) {
+      el.appendChild(this.buildMessageBubble(msg, msg.sender_id === myId));
+    }
+
+    el.scrollTop = el.scrollHeight;
+  }
+
+  private buildMessageBubble(msg: ChatMessage, isMine: boolean): HTMLDivElement {
+    const wrap = document.createElement('div');
+    wrap.className = `flex ${isMine ? 'justify-end' : 'justify-start'} gap-2 items-end`;
+
+    if (!isMine) {
+      const av = this.buildAvatar(msg.sender_avatar, msg.sender_username, 'w-6 h-6 flex-shrink-0');
+      wrap.appendChild(av);
+    }
+
+    const bubble = document.createElement('div');
+    bubble.className = [
+      'max-w-[65%] px-3 py-2 rounded-lg font-mono text-xs leading-relaxed break-words',
+      isMine
+        ? 'bg-cyan-800/40 border border-cyan-700/50 text-cyan-100 rounded-br-none'
+        : 'bg-purple-800/30 border border-purple-700/40 text-purple-100 rounded-bl-none',
+    ].join(' ');
+    bubble.textContent = msg.content;
+
+    const time = document.createElement('div');
+    time.className = 'font-mono text-[8px] text-purple-700/60 mt-0.5 text-right';
+    time.textContent = this.formatTime(msg.created_at);
+    bubble.appendChild(time);
+
+    wrap.appendChild(bubble);
+    return wrap;
+  }
+
+  private appendMessage(msg: ChatMessage): void {
+    this.messages.push(msg);
+    if (!this.msgListEl) return;
+    const me = state.get('authUser');
+    const isMine = msg.sender_id === (me?.id ?? -1);
+    const bubble = this.buildMessageBubble(msg, isMine);
+    this.msgListEl.appendChild(bubble);
+    this.msgListEl.scrollTop = this.msgListEl.scrollHeight;
+  }
+
+
+  private onIncomingMessage(msg: ChatMessage): void {
+    const me = state.get('authUser');
+    const myId = me?.id ?? -1;
+    const otherId = msg.sender_id === myId ? msg.recipient_id : msg.sender_id;
+
+    if (this.activeConv?.user_id === otherId || msg.sender_id === myId) {
+      this.appendMessage(msg);
+      if (msg.sender_id !== myId && this.activeConv?.user_id === otherId) {
+        apiMarkRead(otherId).then(() => {
+          apiGetUnreadCount().then(({ count }) => state.set('unreadCount', count)).catch(() => {});
+        }).catch(() => {});
+      }
+    }
+
+    this.loadConversations();
+  }
+
+  private onTypingEvent(ev: TypingEvent): void {
+    if (!this.activeConv || this.activeConv.user_id !== ev.user_id) return;
+
+    if (ev.is_typing) {
+      this.typingUserIds.add(ev.user_id);
+      const existing = this.typingTimers.get(ev.user_id);
+      if (existing) clearTimeout(existing);
+      this.typingTimers.set(ev.user_id, setTimeout(() => {
+        this.typingUserIds.delete(ev.user_id);
+        this.typingTimers.delete(ev.user_id);
+        this.renderTypingIndicator();
+      }, 3000));
+    } else {
+      this.typingUserIds.delete(ev.user_id);
+      const t = this.typingTimers.get(ev.user_id);
+      if (t) clearTimeout(t);
+      this.typingTimers.delete(ev.user_id);
+    }
+    this.renderTypingIndicator();
+  }
+
+  private renderTypingIndicator(): void {
+    if (!this.typingIndicatorEl || !this.activeConv) return;
+    if (this.typingUserIds.size > 0) {
+      const name = this.activeConv.username ?? 'User';
+      this.typingIndicatorEl.innerHTML = `
+        <span class="font-mono text-[9px] text-purple-500 italic">
+          ${name} is typing
+          <span class="inline-flex gap-0.5 ml-1">
+            <span class="animate-bounce" style="animation-delay:0ms">•</span>
+            <span class="animate-bounce" style="animation-delay:120ms">•</span>
+            <span class="animate-bounce" style="animation-delay:240ms">•</span>
+          </span>
+        </span>`;
+    } else {
+      this.typingIndicatorEl.innerHTML = '';
+    }
+  }
+
+
+  private sendMessage(): void {
+    if (!this.activeConv || !this.msgInput) return;
+    const content = this.msgInput.value.trim();
+    if (!content) return;
+
+    if (!ChatService.isConnected()) {
+      ChatService.connect();
+      return;
+    }
+
+    ChatService.sendMessage(this.activeConv.user_id, content);
+    this.msgInput.value = '';
+
+    if (this.inputTypingTimer) { clearTimeout(this.inputTypingTimer); this.inputTypingTimer = null; }
+    ChatService.sendTyping(this.activeConv.user_id, false);
+  }
+
+
+  private async openNewChatOverlay(): Promise<void> {
+    if (this.newChatOverlay) return;
+
+    let users: UserSummary[] = [];
+    try {
+      const res = await apiGetUsers();
+      users = res.users;
+    } catch {
+      return;
+    }
+
+    const me = state.get('authUser');
+    const myId = me?.id ?? -1;
+    users = users.filter(u => u.id !== myId);
+
+    const overlay = document.createElement('div');
+    overlay.className = [
+      'absolute inset-0 z-50',
+      'bg-black/70 backdrop-blur-sm',
+      'flex items-center justify-center',
+    ].join(' ');
+    this.newChatOverlay = overlay;
+
+    const card = document.createElement('div');
+    card.className = [
+      'bg-[#1F1135] border border-purple-700',
+      'rounded-lg shadow-2xl shadow-purple-900/50',
+      'w-80 max-h-[70vh] flex flex-col',
+    ].join(' ');
+
+    const ch = document.createElement('div');
+    ch.className = 'flex items-center justify-between px-4 py-3 border-b border-purple-800/50';
+    const chTitle = document.createElement('span');
+    chTitle.className = 'font-pixel text-[9px] text-purple-300 tracking-widest uppercase';
+    chTitle.textContent = 'Start a Conversation';
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'font-mono text-xs text-purple-600 hover:text-purple-200 focus:outline-none transition-colors';
+    closeBtn.textContent = '✕';
+    closeBtn.addEventListener('click', () => this.closeNewChatOverlay());
+    ch.append(chTitle, closeBtn);
+    card.appendChild(ch);
+
+    const searchWrap = document.createElement('div');
+    searchWrap.className = 'px-3 py-2 border-b border-purple-900/40';
+    const searchInput = document.createElement('input');
+    searchInput.type = 'text';
+    searchInput.placeholder = 'Search players…';
+    searchInput.className = [
+      'w-full bg-purple-950/40 border border-purple-800/60 rounded',
+      'px-3 py-1.5 font-mono text-xs text-purple-100 placeholder-purple-700',
+      'focus:outline-none focus:border-purple-500 transition-colors duration-150',
+    ].join(' ');
+    searchWrap.appendChild(searchInput);
+    card.appendChild(searchWrap);
+
+    const userList = document.createElement('div');
+    userList.className = 'flex-1 overflow-y-auto';
+    card.appendChild(userList);
+
+    const renderUsers = (filter: string) => {
+      userList.innerHTML = '';
+      const filtered = users.filter(u =>
+        (u.username ?? u.email).toLowerCase().includes(filter.toLowerCase())
+      );
+      if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'px-4 py-6 text-center font-mono text-[10px] text-purple-700';
+        empty.textContent = 'No players found';
+        userList.appendChild(empty);
+        return;
+      }
+      for (const u of filtered) {
+        const row = document.createElement('button');
+        row.className = [
+          'w-full flex items-center gap-3 px-3 py-2.5 text-left',
+          'hover:bg-purple-900/30 transition-colors duration-100',
+          'focus:outline-none border-b border-purple-900/20',
+        ].join(' ');
+
+        const avWrap = document.createElement('div');
+        avWrap.className = 'relative flex-shrink-0';
+        const av = this.buildAvatar(u.avatar_url, u.username ?? u.email, 'w-8 h-8');
+        avWrap.appendChild(av);
+        if (u.status === 'online') {
+          const dot = document.createElement('span');
+          dot.className = 'absolute bottom-0 right-0 w-2 h-2 bg-green-400 rounded-full border border-[#1F1135]';
+          avWrap.appendChild(dot);
+        }
+        row.appendChild(avWrap);
+
+        const info = document.createElement('div');
+        info.className = 'flex flex-col min-w-0';
+        const uName = document.createElement('span');
+        uName.className = 'font-pixel text-[9px] text-purple-200 truncate';
+        uName.textContent = u.username ?? u.email.split('@')[0];
+        const uStatus = document.createElement('span');
+        uStatus.className = `font-mono text-[8px] ${u.status === 'online' ? 'text-green-400' : 'text-purple-700'}`;
+        uStatus.textContent = u.status === 'online' ? 'Online' : 'Offline';
+        info.append(uName, uStatus);
+        row.appendChild(info);
+
+        row.addEventListener('click', () => {
+          this.closeNewChatOverlay();
+          const existing = this.conversations.find(c => c.user_id === u.id);
+          if (existing) {
+            this.openConversation(existing);
+            this.renderConvList();
+          } else {
+            const synth: Conversation = {
+              user_id: u.id,
+              username: u.username,
+              avatar_url: u.avatar_url,
+              status: u.status,
+              last_message: null,
+              last_message_at: null,
+              unread_count: 0,
+            };
+            this.conversations.unshift(synth);
+            this.renderConvList();
+            this.openConversation(synth);
+          }
+        });
+        userList.appendChild(row);
+      }
+    };
+
+    renderUsers('');
+    searchInput.addEventListener('input', () => renderUsers(searchInput.value));
+
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) this.closeNewChatOverlay();
+    });
+    overlay.appendChild(card);
+    this.el.appendChild(overlay);
+    searchInput.focus();
+  }
+
+  private closeNewChatOverlay(): void {
+    this.newChatOverlay?.remove();
+    this.newChatOverlay = null;
+  }
+
+
+  private buildAvatar(
+    avatarUrl: string | null,
+    name: string,
+    sizeClass: string
+  ): HTMLDivElement {
+    const av = document.createElement('div');
+    av.className = `${sizeClass} rounded-full overflow-hidden border border-purple-700 flex-shrink-0 bg-purple-900/40`;
+
+    if (avatarUrl) {
+      const img = document.createElement('img');
+      img.src = `${BASE_URL}${avatarUrl}`;
+      img.alt = name;
+      img.className = 'w-full h-full object-cover';
+      img.onerror = () => {
+        img.remove();
+        av.appendChild(this.buildAvatarInitial(name, sizeClass));
+      };
+      av.appendChild(img);
+    } else {
+      av.appendChild(this.buildAvatarInitial(name, sizeClass));
+    }
+    return av;
+  }
+
+  private buildAvatarInitial(name: string, _sizeClass: string): HTMLSpanElement {
+    const span = document.createElement('span');
+    span.className = 'w-full h-full flex items-center justify-center font-pixel text-purple-400 text-[10px]';
+    span.textContent = (name[0] ?? '?').toUpperCase();
+    return span;
+  }
+
+  private relTime(iso: string): string {
+    const diff = Date.now() - new Date(iso).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return 'now';
+    if (mins < 60) return `${mins}m`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h`;
+    return `${Math.floor(hrs / 24)}d`;
+  }
+
+  private formatTime(iso: string): string {
+    const d = new Date(iso);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+
+  private tabBtnClass(tab: 'messages' | 'friends'): string {
+    const active = this.activeTab === tab;
+    return [
+      'flex items-center gap-1 flex-1 py-2 font-pixel text-[8px] tracking-wider',
+      'focus:outline-none transition-colors duration-150 justify-center',
+      active
+        ? 'text-purple-200 border-b-2 border-purple-400'
+        : 'text-purple-600 hover:text-purple-400',
+    ].join(' ');
+  }
+
+  private switchTab(tab: 'messages' | 'friends'): void {
+    if (this.activeTab === tab) return;
+    this.activeTab = tab;
+    if (!this.convListEl || !this.friendsTabEl) return;
+
+    if (tab === 'messages') {
+      this.convListEl.classList.remove('hidden');
+      this.friendsTabEl.classList.add('hidden');
+    } else {
+      this.convListEl.classList.add('hidden');
+      this.friendsTabEl.classList.remove('hidden');
+      this.renderFriendsTab();
+    }
+    const tabBar = this.convListEl.parentElement?.querySelector('.flex.border-b');
+    if (tabBar) {
+      const btns = tabBar.querySelectorAll<HTMLButtonElement>('button');
+      if (btns[0]) btns[0].className = this.tabBtnClass('messages');
+      if (btns[1]) btns[1].className = this.tabBtnClass('friends');
+    }
+  }
+
+  private async loadFriends(): Promise<void> {
+    try {
+      const [fr, reqs] = await Promise.all([
+        apiGetFriends(),
+        apiGetFriendRequests(),
+      ]);
+      this.friends = fr.friends;
+      this.friendRequests = reqs;
+      this.updateReqBadge();
+      if (this.activeTab === 'friends') this.renderFriendsTab();
+    } catch { }
+  }
+
+  private updateReqBadge(): void {
+    if (!this.reqBadgeEl) return;
+    const count = this.friendRequests.incoming.length;
+    if (count > 0) {
+      this.reqBadgeEl.textContent = String(count);
+      this.reqBadgeEl.classList.remove('hidden');
+      this.reqBadgeEl.classList.add('flex');
+    } else {
+      this.reqBadgeEl.classList.add('hidden');
+      this.reqBadgeEl.classList.remove('flex');
+    }
+  }
+
+  private renderFriendsTab(): void {
+    const el = this.friendsTabEl;
+    if (!el) return;
+    el.innerHTML = '';
+
+    if (this.friendRequests.incoming.length > 0) {
+      const sec = document.createElement('div');
+      sec.className = 'border-b border-purple-900/40';
+      const secHdr = document.createElement('div');
+      secHdr.className = 'px-3 py-1.5 font-pixel text-[8px] text-yellow-500 tracking-widest uppercase';
+      secHdr.textContent = `Requests (${this.friendRequests.incoming.length})`;
+      sec.appendChild(secHdr);
+      for (const req of this.friendRequests.incoming) sec.appendChild(this.buildRequestRow(req));
+      el.appendChild(sec);
+    }
+
+    if (this.friends.length === 0 && this.friendRequests.incoming.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'px-4 py-6 text-center font-mono text-[10px] text-purple-700 whitespace-pre-line';
+      empty.textContent = i18n.t('chat_no_friends');
+      el.appendChild(empty);
+      return;
+    }
+
+    const online  = this.friends.filter(f => f.is_online);
+    const offline = this.friends.filter(f => !f.is_online);
+    for (const f of [...online, ...offline]) el.appendChild(this.buildFriendRow(f));
+  }
+
+  private buildRequestRow(req: FriendRequest): HTMLDivElement {
+    const row = document.createElement('div');
+    row.className = 'flex items-center gap-2 px-3 py-2 border-b border-purple-900/20';
+
+    const av = this.buildAvatar(req.avatar_url, req.username ?? 'U', 'w-7 h-7');
+    row.appendChild(av);
+
+    const name = document.createElement('span');
+    name.className = 'flex-1 font-pixel text-[9px] text-purple-200 truncate';
+    name.textContent = req.username ?? `User #${req.user_id}`;
+    row.appendChild(name);
+
+    const acceptBtn = document.createElement('button');
+    acceptBtn.className = 'font-pixel text-[7px] px-1.5 py-0.5 bg-green-700/50 hover:bg-green-600/60 border border-green-600 text-green-300 rounded focus:outline-none';
+    acceptBtn.textContent = '✓';
+    acceptBtn.title = 'Accept';
+    acceptBtn.addEventListener('click', async () => {
+      await apiAcceptFriendRequest(req.user_id).catch(() => {});
+      this.loadFriends().catch(() => {});
+      if (this.activeConv?.user_id === req.user_id) this.refreshFriendStatus(req.user_id).catch(() => {});
+    });
+
+    const rejectBtn = document.createElement('button');
+    rejectBtn.className = 'font-pixel text-[7px] px-1.5 py-0.5 bg-red-900/40 hover:bg-red-800/50 border border-red-800 text-red-400 rounded focus:outline-none';
+    rejectBtn.textContent = '✕';
+    rejectBtn.title = 'Reject';
+    rejectBtn.addEventListener('click', async () => {
+      await apiRemoveFriend(req.user_id).catch(() => {});
+      this.loadFriends().catch(() => {});
+    });
+
+    row.append(acceptBtn, rejectBtn);
+    return row;
+  }
+
+  private buildFriendRow(f: Friend): HTMLButtonElement {
+    const btn = document.createElement('button');
+    btn.className = [
+      'w-full flex items-center gap-3 px-3 py-2.5 text-left',
+      'hover:bg-purple-900/20 transition-colors duration-100',
+      'focus:outline-none border-b border-purple-900/20',
+    ].join(' ');
+
+    const avWrap = document.createElement('div');
+    avWrap.className = 'relative flex-shrink-0';
+    avWrap.appendChild(this.buildAvatar(f.avatar_url, f.username ?? 'U', 'w-8 h-8'));
+    if (f.is_online) {
+      const dot = document.createElement('span');
+      dot.className = 'absolute bottom-0 right-0 w-2 h-2 bg-green-400 rounded-full border border-[#1F1135]';
+      avWrap.appendChild(dot);
+    }
+    btn.appendChild(avWrap);
+
+    const info = document.createElement('div');
+    info.className = 'flex flex-col min-w-0';
+    const uName = document.createElement('span');
+    uName.className = 'font-pixel text-[9px] text-purple-200 truncate';
+    uName.textContent = f.username ?? `User #${f.user_id}`;
+    const uStat = document.createElement('span');
+    uStat.className = `font-mono text-[8px] ${f.is_online ? 'text-green-400' : 'text-purple-700'}`;
+    uStat.textContent = f.is_online ? 'Online' : 'Offline';
+    info.append(uName, uStat);
+    btn.appendChild(info);
+
+    btn.addEventListener('click', () => {
+      const existing = this.conversations.find(c => c.user_id === f.user_id);
+      const conv: Conversation = existing ?? {
+        user_id: f.user_id, username: f.username,
+        avatar_url: f.avatar_url,
+        status: f.is_online ? 'online' : 'offline',
+        last_message: null, last_message_at: null, unread_count: 0,
+      };
+      if (!existing) this.conversations.unshift(conv);
+      this.switchTab('messages');
+      this.renderConvList();
+      this.openConversation(conv);
+    });
+    return btn;
+  }
+
+  private onFriendPresence(userId: number, online: boolean): void {
+    const f = this.friends.find(f => f.user_id === userId);
+    if (f) {
+      f.is_online = online;
+      if (this.activeTab === 'friends') this.renderFriendsTab();
+    }
+    const conv = this.conversations.find(c => c.user_id === userId);
+    if (conv) { conv.status = online ? 'online' : 'offline'; this.renderConvList(); }
+    if (this.activeConv?.user_id === userId && this.statusDotEl && this.headerStatusEl) {
+      const cls = online ? 'text-green-400' : 'text-gray-500';
+      this.statusDotEl.className = cls;
+      this.headerStatusEl.className = cls;
+      this.headerStatusEl.textContent = online ? 'Online' : 'Offline';
+    }
+  }
+
+  private async refreshFriendStatus(userId: number): Promise<void> {
+    if (!this.actionBarEl) return;
+    try {
+      const { status } = await apiGetFriendStatus(userId);
+      this.activeConvStatus = status;
+      this.renderActionBar(userId, status);
+    } catch { /* ignore */ }
+  }
+
+  private renderActionBar(userId: number, status: FriendStatus): void {
+    const bar = this.actionBarEl;
+    if (!bar) return;
+    bar.innerHTML = '';
+
+    const mkBtn = (label: string, cls: string, onClick: () => void) => {
+      const b = document.createElement('button');
+      b.className = `font-pixel text-[7px] px-2 py-1 rounded border focus:outline-none transition-all duration-150 ${cls}`;
+      b.textContent = label;
+      b.addEventListener('click', onClick);
+      return b;
+    };
+
+    if (status === 'none') {
+      bar.appendChild(mkBtn('+ FRIEND', 'bg-purple-800/40 hover:bg-purple-700/60 border-purple-700 text-purple-300', async () => {
+        await apiSendFriendRequest(userId).catch(() => {});
+        this.refreshFriendStatus(userId).catch(() => {});
+      }));
+    } else if (status === 'friends') {
+      bar.appendChild(mkBtn('✓ FRIENDS', 'bg-green-900/30 border-green-800 text-green-500 cursor-default', () => {}));
+      bar.appendChild(mkBtn('UNFRIEND', 'bg-red-900/20 hover:bg-red-800/30 border-red-900 text-red-500', async () => {
+        if (!confirm('Remove friend?')) return;
+        await apiRemoveFriend(userId).catch(() => {});
+        this.loadFriends().catch(() => {});
+        this.refreshFriendStatus(userId).catch(() => {});
+      }));
+    } else if (status === 'request_sent') {
+      bar.appendChild(mkBtn('● PENDING', 'border-yellow-800 text-yellow-500 cursor-default', () => {}));
+      bar.appendChild(mkBtn('CANCEL', 'bg-red-900/20 hover:bg-red-800/30 border-red-900 text-red-400', async () => {
+        await apiRemoveFriend(userId).catch(() => {});
+        this.refreshFriendStatus(userId).catch(() => {});
+      }));
+    } else if (status === 'request_received') {
+      bar.appendChild(mkBtn('ACCEPT', 'bg-green-800/40 hover:bg-green-700/50 border-green-700 text-green-300', async () => {
+        await apiAcceptFriendRequest(userId).catch(() => {});
+        this.loadFriends().catch(() => {});
+        this.refreshFriendStatus(userId).catch(() => {});
+      }));
+      bar.appendChild(mkBtn('REJECT', 'bg-red-900/20 hover:bg-red-800/30 border-red-900 text-red-400', async () => {
+        await apiRemoveFriend(userId).catch(() => {});
+        this.refreshFriendStatus(userId).catch(() => {});
+      }));
+    } else if (status === 'blocked_by_me') {
+      bar.appendChild(mkBtn('BLOCKED', 'border-gray-800 text-gray-500 cursor-default', () => {}));
+      bar.appendChild(mkBtn('UNBLOCK', 'bg-purple-800/40 hover:bg-purple-700/60 border-purple-700 text-purple-400', async () => {
+        await apiUnblockUser(userId).catch(() => {});
+        this.refreshFriendStatus(userId).catch(() => {});
+      }));
+      return;
+    }
+
+    if (status !== 'blocked_by_them') {
+      bar.appendChild(mkBtn('BLOCK', 'bg-red-950/40 hover:bg-red-900/40 border-red-900 text-red-600 hover:text-red-400', async () => {
+        if (!confirm('Block this user?')) return;
+        await apiBlockUser(userId).catch(() => {});
+        this.loadFriends().catch(() => {});
+        this.refreshFriendStatus(userId).catch(() => {});
+      }));
+    }
+  }
 }

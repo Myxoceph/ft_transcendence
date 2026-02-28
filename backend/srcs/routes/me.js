@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 import {
 	getUserById,
 	updateUsername,
@@ -8,6 +9,9 @@ import {
 	updateUserPassword,
 } from '../db/users.js';
 import bcrypt from 'bcryptjs';
+=======
+import { getUserById, updateUsername, getUserByUsername, updateUserAvatar, updateUserLanguage } from '../db/users.js';
+>>>>>>> Stashed changes
 import { writeFile } from 'fs/promises';
 import { existsSync } from 'fs';
 import path from 'path';
@@ -52,6 +56,7 @@ export default async function meRoutes(fastify) {
 				username: user.username,
 				avatar_url: user.avatar_url,
 				status: user.status,
+				language: user.language ?? 'en',
 				created_at: user.created_at,
 			};
 		}
@@ -97,8 +102,30 @@ export default async function meRoutes(fastify) {
 				username: user.username,
 				avatar_url: user.avatar_url,
 				status: user.status,
+				language: user.language ?? 'en',
 				created_at: user.created_at,
 			};
+		}
+	);
+
+	fastify.patch(
+		'/me/language',
+		{
+			preHandler: fastify.authGuard,
+			schema: {
+				body: {
+					type: 'object',
+					required: ['language'],
+					additionalProperties: false,
+					properties: {
+						language: { type: 'string', enum: ['en', 'tr', 'fr'] },
+					},
+				},
+			},
+		},
+		async (request, reply) => {
+			updateUserLanguage(request.user.id, request.body.language);
+			return { ok: true };
 		}
 	);
 
@@ -152,6 +179,7 @@ export default async function meRoutes(fastify) {
 				username: updatedUser.username,
 				avatar_url: updatedUser.avatar_url,
 				status: updatedUser.status,
+				language: updatedUser.language ?? 'en',
 				created_at: updatedUser.created_at,
 			};
 		}
