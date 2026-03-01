@@ -29,4 +29,7 @@ fclean: clean
 
 re: fclean all
 
-.PHONY: all setup up down clean fclean re
+logs:
+	$(COMPOSE) logs -f
+
+.PHONY: all setup up down clean fclean re logs
