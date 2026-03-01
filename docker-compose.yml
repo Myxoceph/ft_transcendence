@@ -14,6 +14,11 @@ services:
     networks:
       - transcendence_net
     restart: always
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4000"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   nginx:
     build:
@@ -23,7 +28,8 @@ services:
     ports:
       - "443:443"
     depends_on:
-      - web
+      web:
+        condition: service_healthy
     networks:
       - transcendence_net
     restart: always
