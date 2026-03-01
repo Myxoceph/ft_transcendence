@@ -252,10 +252,12 @@ function initGame(player1Name: string, player2Name: string, settings?: Record<st
 		world.update(deltaTime);
 
 		// Paddle sınır kontrolü
+		// Wall depth = 0.5 (half = 0.25), paddle depth = 3 (half = 1.5)
+		// Paddle center must stay within: ARENA_HEIGHT/2 - wallHalf - paddleHalf = 6 - 0.25 - 1.5 = 4.25
 		for (const entity of [paddle1Entity, paddle2Entity]) {
 			const t = entity.getComponent<TransformComponent>('Transform');
 			if (t) {
-				const half = ARENA_HEIGHT / 2 - 1.5;
+				const half = ARENA_HEIGHT / 2 - 0.25 - 1.5; // 4.25
 				if (t.position.z < -half) t.position.z = -half;
 				if (t.position.z > +half) t.position.z = +half;
 			}

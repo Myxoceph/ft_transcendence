@@ -40,11 +40,13 @@ export class GameState {
 	_updateSinglePaddle(key, input, deltaTime) {
 		this[key] += input * this.PADDLE_SPEED * deltaTime;
 
-		const halfArena  = this.ARENA_H * 0.5;
-		const paddleHalf = this.PADDLE_DEPTH * 0.5;
+		// Wall depth = 0.5 (half = 0.25). Paddle edge must not cross wall inner face.
+		const halfArena  = this.ARENA_H * 0.5;   // 6
+		const wallHalf   = 0.25;                  // wall depth 0.5 / 2
+		const paddleHalf = this.PADDLE_DEPTH * 0.5; // 1.5
 
-		const min = -halfArena + paddleHalf;
-		const max = +halfArena - paddleHalf;
+		const min = -(halfArena - wallHalf - paddleHalf); // -4.25
+		const max = +(halfArena - wallHalf - paddleHalf); // +4.25
 
 		this[key] = Math.max(min, Math.min(max, this[key]));
 	}
