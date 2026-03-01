@@ -1,6 +1,6 @@
 import { Router } from '../core/Router.js';
 import { state } from '../core/StateManager.js';
-import { apiGetMe, apiUpdateUsername, apiUploadAvatar, BASE_URL, api2FASetup, api2FAVerify, api2FADisable } from '../utils/api.js';
+import { apiGetMe, apiUpdateUsername, apiUploadAvatar, apiUpdateEmail, apiChangePassword, BASE_URL, api2FASetup, api2FAVerify, api2FADisable } from '../utils/api.js';
 import type { AuthUser } from '../utils/api.js';
 import { Button } from '../components/Button.js';
 import { i18n } from '../core/i18n.js';
@@ -69,6 +69,8 @@ export class ProfileScreen {
     card.appendChild(this.buildUsernameSection());
 
     if (this.mode === 'edit') {
+      card.appendChild(this.buildEmailSection());
+      card.appendChild(this.buildPasswordSection());
       card.appendChild(this.buildTwoFactorSection());
     }
 
@@ -288,6 +290,180 @@ export class ProfileScreen {
     if (username.length > 20) return '> MAX 20 CHARACTERS';
     if (!/^[a-zA-Z0-9_-]+$/.test(username)) return '> ONLY LETTERS, NUMBERS, _ AND -';
     return null;
+  }
+
+  private buildEmailSection(): HTMLDivElement {
+    const user = state.get('authUser')!;
+
+    const section = document.createElement('div');
+    section.className = 'flex flex-col gap-4';
+
+    const label = document.createElement('label');
+    label.htmlFor = 'profile-email';
+    label.textContent = i18n.t('profile_email_label');
+    label.className = 'font-pixel text-[8px] text-purple-500 tracking-widest';
+
+    const inputWrap = document.createElement('div');
+    inputWrap.className = 'flex gap-2';
+
+    const input = document.createElement('input');
+    input.id = 'profile-email';
+    input.type = 'email';
+    input.value = user.email ?? '';
+    input.placeholder = i18n.t('auth_email_placeholder');
+    input.className = [
+      'flex-1 px-4 py-3',
+      'bg-black/70 border-4 border-purple-800',
+      'font-mono text-xs text-purple-100',
+      'placeholder:text-purple-800',
+      'focus:outline-none focus:border-purple-500',
+      'focus:shadow-[0_0_12px_rgba(147,51,234,0.4)]',
+      'transition-all duration-150 caret-purple-400',
+    ].join(' ');
+
+    const errorEl = document.createElement('p');
+    errorEl.className = 'font-pixel text-[8px] text-red-400 min-h-[1.2em]';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.textContent = i18n.t('profile_save');
+    saveBtn.dataset.defaultText = saveBtn.textContent;
+    saveBtn.className = [
+      'px-4 py-3 min-w-[90px]',
+      'bg-purple-700 border-4 border-purple-400',
+      'font-pixel text-[9px] text-purple-100 uppercase tracking-widest',
+      'hover:bg-purple-600 hover:border-purple-300 hover:text-white',
+      'hover:shadow-[0_0_20px_rgba(147,51,234,0.8)]',
+      'active:translate-y-0.5',
+      'disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none',
+      'transition-all duration-150 cursor-pointer focus:outline-none',
+    ].join(' ');
+
+    saveBtn.addEventListener('click', async () => {
+      const email = input.value.trim();
+      errorEl.textContent = '';
+
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        errorEl.textContent = '> ' + i18n.t('profile_email_invalid');
+        return;
+      }
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = i18n.t('profile_saving');
+
+      try {
+        const updated = await apiUpdateEmail(email);
+        state.set('authUser', updated);
+        errorEl.className = 'font-pixel text-[8px] text-green-400 min-h-[1.2em]';
+        errorEl.textContent = '✓ ' + i18n.t('profile_email_saved');
+        setTimeout(() => { errorEl.textContent = ''; errorEl.className = 'font-pixel text-[8px] text-red-400 min-h-[1.2em]'; }, 2000);
+      } catch (ex) {
+        errorEl.className = 'font-pixel text-[8px] text-red-400 min-h-[1.2em]';
+        errorEl.textContent = `> ${ex instanceof Error ? ex.message.toUpperCase() : i18n.t('profile_save_failed')}`;
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = saveBtn.dataset.defaultText ?? i18n.t('profile_save');
+      }
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') saveBtn.click();
+    });
+
+    inputWrap.append(input, saveBtn);
+    section.append(label, inputWrap, errorEl);
+    return section;
+  }
+
+  private buildPasswordSection(): HTMLDivElement {
+    const section = document.createElement('div');
+    section.className = 'flex flex-col gap-4';
+
+    const label = document.createElement('span');
+    label.textContent = i18n.t('profile_password_label');
+    label.className = 'font-pixel text-[8px] text-purple-500 tracking-widest';
+
+    const currentInput = document.createElement('input');
+    currentInput.type = 'password';
+    currentInput.placeholder = i18n.t('profile_password_current');
+    currentInput.className = [
+      'w-full px-4 py-3',
+      'bg-black/70 border-4 border-purple-800',
+      'font-mono text-xs text-purple-100',
+      'placeholder:text-purple-800',
+      'focus:outline-none focus:border-purple-500',
+      'focus:shadow-[0_0_12px_rgba(147,51,234,0.4)]',
+      'transition-all duration-150 caret-purple-400',
+    ].join(' ');
+
+    const newInput = document.createElement('input');
+    newInput.type = 'password';
+    newInput.placeholder = i18n.t('profile_password_new');
+    newInput.className = currentInput.className;
+
+    const confirmInput = document.createElement('input');
+    confirmInput.type = 'password';
+    confirmInput.placeholder = i18n.t('profile_password_confirm');
+    confirmInput.className = currentInput.className;
+
+    const rules = document.createElement('p');
+    rules.className = 'font-pixel text-[7px] text-purple-800 tracking-wide';
+    rules.textContent = i18n.t('profile_password_rules');
+
+    const errorEl = document.createElement('p');
+    errorEl.className = 'font-pixel text-[8px] text-red-400 min-h-[1.2em]';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.textContent = i18n.t('profile_password_save');
+    saveBtn.dataset.defaultText = saveBtn.textContent;
+    saveBtn.className = [
+      'w-full py-3',
+      'bg-purple-700 border-4 border-purple-400',
+      'font-pixel text-[9px] text-purple-100 uppercase tracking-widest',
+      'hover:bg-purple-600 hover:border-purple-300 hover:text-white',
+      'hover:shadow-[0_0_20px_rgba(147,51,234,0.8)]',
+      'active:translate-y-0.5',
+      'disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none',
+      'transition-all duration-150 cursor-pointer focus:outline-none',
+    ].join(' ');
+
+    saveBtn.addEventListener('click', async () => {
+      const current = currentInput.value;
+      const newPw = newInput.value;
+      const confirm = confirmInput.value;
+      errorEl.textContent = '';
+      errorEl.className = 'font-pixel text-[8px] text-red-400 min-h-[1.2em]';
+
+      if (!current) { errorEl.textContent = '> ' + i18n.t('profile_password_current_required'); return; }
+      if (newPw.length < 8) { errorEl.textContent = '> ' + i18n.t('profile_password_min_length'); return; }
+      if (newPw !== confirm) { errorEl.textContent = '> ' + i18n.t('profile_password_mismatch'); return; }
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = i18n.t('profile_saving');
+
+      try {
+        await apiChangePassword(current, newPw);
+        errorEl.className = 'font-pixel text-[8px] text-green-400 min-h-[1.2em]';
+        errorEl.textContent = '✓ ' + i18n.t('profile_password_saved');
+        currentInput.value = '';
+        newInput.value = '';
+        confirmInput.value = '';
+        setTimeout(() => { errorEl.textContent = ''; errorEl.className = 'font-pixel text-[8px] text-red-400 min-h-[1.2em]'; }, 2000);
+      } catch (ex) {
+        errorEl.textContent = `> ${ex instanceof Error ? ex.message.toUpperCase() : i18n.t('profile_save_failed')}`;
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = saveBtn.dataset.defaultText ?? i18n.t('profile_password_save');
+      }
+    });
+
+    confirmInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') saveBtn.click();
+    });
+
+    section.append(label, currentInput, newInput, confirmInput, rules, errorEl, saveBtn);
+    return section;
   }
 
   private defaultAvatarSvg(): string {

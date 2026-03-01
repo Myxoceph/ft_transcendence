@@ -168,6 +168,20 @@ export async function apiSetLanguage(language: string): Promise<void> {
   });
 }
 
+export async function apiUpdateEmail(email: string): Promise<AuthUser> {
+  return request('/me/email', {
+    method: 'PATCH',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function apiChangePassword(currentPassword: string, newPassword: string): Promise<{ success: boolean }> {
+  return request('/me/password', {
+    method: 'PATCH',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+}
+
 export async function apiUploadAvatar(file: File): Promise<AuthUser> {
   const token = getToken();
   const formData = new FormData();

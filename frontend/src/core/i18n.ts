@@ -7,6 +7,7 @@ export interface Translations {
   menu_settings:    string;
   menu_online:      string;
   menu_chat:        string;
+  menu_edit_profile: string;
   menu_insert_coin: string;
   menu_logout:      string;
 
@@ -38,6 +39,19 @@ export interface Translations {
   profile_save:           string;
   profile_saving:         string;
   profile_save_failed:    string;
+  profile_email_label:     string;
+  profile_email_invalid:   string;
+  profile_email_saved:     string;
+  profile_password_label:  string;
+  profile_password_current: string;
+  profile_password_new:    string;
+  profile_password_confirm: string;
+  profile_password_rules:  string;
+  profile_password_save:   string;
+  profile_password_current_required: string;
+  profile_password_min_length: string;
+  profile_password_mismatch: string;
+  profile_password_saved:  string;
 
   settings_title:    string;
   settings_display:  string;
@@ -128,7 +142,8 @@ const en: Translations = {
   menu_tournament:  'TOURNAMENT MODE',
   menu_settings:    'SETTINGS',
   menu_online:      'ONLINE MULTIPLAYER',
-  menu_chat:        'FRIENDS',
+  menu_chat:        'SOCIAL',
+  menu_edit_profile: 'EDIT PROFILE',
   menu_insert_coin: '— INSERT COIN —',
   menu_logout:      '[LOGOUT]',
 
@@ -160,6 +175,19 @@ const en: Translations = {
   profile_save:           'SAVE',
   profile_saving:         'SAVING...',
   profile_save_failed:    'SAVE FAILED',
+  profile_email_label:     'EMAIL',
+  profile_email_invalid:   'INVALID EMAIL ADDRESS',
+  profile_email_saved:     'EMAIL SAVED',
+  profile_password_label:  'CHANGE PASSWORD',
+  profile_password_current: 'Current password',
+  profile_password_new:    'New password',
+  profile_password_confirm: 'Confirm new password',
+  profile_password_rules:  'Minimum 8 characters',
+  profile_password_save:   'CHANGE PASSWORD',
+  profile_password_current_required: 'ENTER CURRENT PASSWORD',
+  profile_password_min_length: 'MIN 8 CHARACTERS',
+  profile_password_mismatch: 'PASSWORDS DO NOT MATCH',
+  profile_password_saved:  'PASSWORD CHANGED',
 
   settings_title:    'SETTINGS',
   settings_display:  'DISPLAY',
@@ -208,7 +236,7 @@ const en: Translations = {
   chat_sent:         'SENT',
   chat_failed_msgs:  'Failed to load messages',
 
-  friends_title:        'FRIENDS',
+  friends_title:        'SOCIAL',
   friends_my_profile:   'MY PROFILE',
   friends_stats:        'STATS',
   friends_wins:         'WINS',
@@ -250,7 +278,8 @@ const tr: Translations = {
   menu_tournament:  'TURNUVA MODU',
   menu_settings:    'AYARLAR',
   menu_online:      'ÇEVRIMIÇI ÇOKLU OYUNCU',
-  menu_chat:        'ARKADAŞLAR',
+  menu_chat:        'SOSYAL',
+  menu_edit_profile: 'PROFİL DÜZENLE',
   menu_insert_coin: '— PARA YATIRIN —',
   menu_logout:      '[ÇIKIŞ]',
 
@@ -282,6 +311,19 @@ const tr: Translations = {
   profile_save:           'KAYDET',
   profile_saving:         'KAYDEDİLİYOR...',
   profile_save_failed:    'KAYIT BAŞARISIZ',
+  profile_email_label:     'E-POSTA',
+  profile_email_invalid:   'GEÇERSİZ E-POSTA ADRESİ',
+  profile_email_saved:     'E-POSTA KAYDEDİLDİ',
+  profile_password_label:  'ŞİFRE DEĞİŞTİR',
+  profile_password_current: 'Mevcut şifre',
+  profile_password_new:    'Yeni şifre',
+  profile_password_confirm: 'Yeni şifre tekrar',
+  profile_password_rules:  'Minimum 8 karakter',
+  profile_password_save:   'ŞİFRE DEĞİŞTİR',
+  profile_password_current_required: 'MEVCUT ŞİFREYİ GİRİN',
+  profile_password_min_length: 'MİNİMUM 8 KARAKTER',
+  profile_password_mismatch: 'ŞİFRELER UYUŞMUYOR',
+  profile_password_saved:  'ŞİFRE DEĞİŞTİRİLDİ',
 
   settings_title:    'AYARLAR',
   settings_display:  'EKRAN',
@@ -330,7 +372,7 @@ const tr: Translations = {
   chat_sent:         'GÖNDERİLDİ',
   chat_failed_msgs:  'Mesajlar yüklenemedi',
 
-  friends_title:        'ARKADAŞLAR',
+  friends_title:        'SOSYAL',
   friends_my_profile:   'PROFİLİM',
   friends_stats:        'İSTATİSTİKLER',
   friends_wins:         'GALİBİYET',
@@ -372,7 +414,8 @@ const fr: Translations = {
   menu_tournament:  'MODE TOURNOI',
   menu_settings:    'PARAMÈTRES',
   menu_online:      'MULTIJOUEUR EN LIGNE',
-  menu_chat:        'AMIS',
+  menu_chat:        'SOCIAL',
+  menu_edit_profile: 'MODIFIER LE PROFIL',
   menu_insert_coin: '— INSÉREZ UNE PIÈCE —',
   menu_logout:      '[DÉCONNEXION]',
 
@@ -404,6 +447,19 @@ const fr: Translations = {
   profile_save:           'SAUVEGARDER',
   profile_saving:         'SAUVEGARDE...',
   profile_save_failed:    'ÉCHEC DE LA SAUVEGARDE',
+  profile_email_label:     'E-MAIL',
+  profile_email_invalid:   'ADRESSE E-MAIL INVALIDE',
+  profile_email_saved:     'E-MAIL SAUVEGARDÉ',
+  profile_password_label:  'CHANGER LE MOT DE PASSE',
+  profile_password_current: 'Mot de passe actuel',
+  profile_password_new:    'Nouveau mot de passe',
+  profile_password_confirm: 'Confirmer le nouveau mot de passe',
+  profile_password_rules:  'Minimum 8 caractères',
+  profile_password_save:   'CHANGER LE MOT DE PASSE',
+  profile_password_current_required: 'ENTREZ LE MOT DE PASSE ACTUEL',
+  profile_password_min_length: 'MINIMUM 8 CARACTÈRES',
+  profile_password_mismatch: 'LES MOTS DE PASSE NE CORRESPONDENT PAS',
+  profile_password_saved:  'MOT DE PASSE CHANGÉ',
 
   settings_title:    'PARAMÈTRES',
   settings_display:  'AFFICHAGE',
@@ -452,7 +508,7 @@ const fr: Translations = {
   chat_sent:         'ENVOYÉ',
   chat_failed_msgs:  'Impossible de charger les messages',
 
-  friends_title:        'AMIS',
+  friends_title:        'SOCIAL',
   friends_my_profile:   'MON PROFIL',
   friends_stats:        'STATISTIQUES',
   friends_wins:         'VICTOIRES',

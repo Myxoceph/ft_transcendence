@@ -72,7 +72,7 @@ async function boot(): Promise<void> {
       return;
     }
     if (!allowWithoutUsername && !user.username) {
-      router.navigate('/profile');
+      router.navigate('/edit-profile');
       return;
     }
     then();
@@ -82,12 +82,12 @@ async function boot(): Promise<void> {
     .register('/auth', () => {
       const user = state.get('authUser');
       if (user) {
-        router.navigate(user.username ? '/menu' : '/profile');
+        router.navigate(user.username ? '/menu' : '/edit-profile');
         return;
       }
       show(authScreen);
     })
-    .register('/profile', () => {
+    .register('/edit-profile', () => {
       requireAuth(() => {
         const user = state.get('authUser')!;
         profileScreen.setMode(user.username ? 'edit' : 'setup');
@@ -111,11 +111,11 @@ async function boot(): Promise<void> {
       show(bracketScreen);
     }))
     .register('/settings', () => requireAuth(() => show(settingsScreen)))
-    .register('/friends',  () => requireAuth(() => show(chatScreen)))
+    .register('/profile',  () => requireAuth(() => show(chatScreen)))
     .onNotFound(() => {
       const user = state.get('authUser');
       if (!user) { router.navigate('/auth'); return; }
-      router.navigate(user.username ? '/menu' : '/profile');
+      router.navigate(user.username ? '/menu' : '/edit-profile');
     });
 
   router.start();
