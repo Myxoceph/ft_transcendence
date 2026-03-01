@@ -3,14 +3,23 @@ version: '3.8'
 services:
   web:
     build:
-      context: . 
+      context: .
       dockerfile: Dockerfile
     container_name: transcendence_app
     env_file:
       - .env
-    ports:
-      - "3000:3000"
     volumes:
       - ./backend/srcs/db:/app/backend/srcs/db
       - ./backend/uploads:/app/backend/uploads
+    restart: always
+
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    container_name: transcendence_nginx
+    ports:
+      - "443:443"
+    depends_on:
+      - web 
     restart: always
