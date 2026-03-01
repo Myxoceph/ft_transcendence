@@ -20,6 +20,8 @@ COPY backend/ .
 
 COPY --from=frontend-builder /app/frontend/dist ./public
 
+RUN chmod +x start.sh
+
 EXPOSE 4000
 
-CMD ["npm", "run", "dev"]
+CMD ["./start.sh"]
