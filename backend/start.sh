@@ -7,4 +7,4 @@ node srcs/db/migrate.js
 echo "=== Migrasyonlar Tamamlandi ==="
 
 echo "=== Fastify Sunucusu Baslatiliyor ==="
-npm run dev
+npm run start
