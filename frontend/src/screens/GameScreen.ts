@@ -262,8 +262,8 @@ export class GameScreen {
     modal.open();
   }
 
-  // ── Builders ──────────────────────────────────────────────────────────────
-
+  private buildRoundLabel(): string {
+    const t = state.get('tournament');
     const total = t.matches.length;
     const r = t.currentRound;
     if (total - r === 1) return 'FINAL';
@@ -403,10 +403,10 @@ export class GameScreen {
     msg.textContent = 'congratulations, champion!';
     wrap.appendChild(msg);
 
-    // Player stats table
     const t = state.get('tournament');
     if (t.players.length > 0) {
       const table = document.createElement('table');
+      table.className = 'mt-6 w-full font-mono text-xs text-purple-300 border-collapse';
       table.innerHTML = `
         <thead>
           <tr class="border-b border-purple-700">
@@ -460,11 +460,12 @@ export class GameScreen {
     return bar;
   }
 
-  // ── Online overlays ───────────────────────────────────────────────────────
 
   private buildMatchmakingOverlay(): HTMLDivElement {
     const overlay = document.createElement('div');
     overlay.className = [
+      'absolute', 'inset-0',
+      'flex', 'flex-col', 'items-center', 'justify-center',
       'bg-black/85', 'backdrop-blur-sm',
       'z-30',
     ].join(' ');
