@@ -59,6 +59,8 @@ export class ChatScreen {
   private reqBadgeEl: HTMLSpanElement | null = null;
   private actionBarEl: HTMLDivElement | null = null;
   private friendsTabEl: HTMLDivElement | null = null;
+  private frTabBtn: HTMLButtonElement | null = null;
+  private msgTabBtn: HTMLButtonElement | null = null;
   private connBadgeEl: HTMLSpanElement | null = null;
 
   private unsubs: Array<() => void> = [];
@@ -205,16 +207,6 @@ export class ChatScreen {
     const tabBar = document.createElement('div');
     tabBar.className = 'flex border-b border-purple-900/50 flex-shrink-0';
 
-    const makeTabBtn = (label: string, tab: 'messages' | 'friends') => {
-      const btn = document.createElement('button');
-      btn.className = this.tabBtnClass(tab);
-      btn.addEventListener('click', () => this.switchTab(tab));
-      return btn;
-    };
-
-    const msgTab = makeTabBtn('MSGS', 'messages');
-    msgTab.textContent = i18n.t('chat_messages');
-
     const frTab = document.createElement('button');
     frTab.className = this.tabBtnClass('friends');
     frTab.addEventListener('click', () => this.switchTab('friends'));
@@ -224,6 +216,13 @@ export class ChatScreen {
     reqBadge.className = 'ml-1 min-w-[16px] h-4 px-0.5 rounded-full bg-red-500 text-[7px] font-pixel text-white items-center justify-center hidden';
     this.reqBadgeEl = reqBadge;
     frTab.append(frTabLabel, reqBadge);
+    this.frTabBtn = frTab;
+
+    const msgTab = document.createElement('button');
+    msgTab.className = this.tabBtnClass('messages');
+    msgTab.textContent = i18n.t('chat_messages');
+    msgTab.addEventListener('click', () => this.switchTab('messages'));
+    this.msgTabBtn = msgTab;
 
     const newChatBtn = document.createElement('button');
     newChatBtn.className = [
@@ -875,17 +874,15 @@ export class ChatScreen {
     if (tab === 'messages') {
       this.convListEl.classList.remove('hidden');
       this.friendsTabEl.classList.add('hidden');
+      this.loadConversations();
     } else {
       this.convListEl.classList.add('hidden');
       this.friendsTabEl.classList.remove('hidden');
       this.renderFriendsTab();
     }
-    const tabBar = this.convListEl.parentElement?.querySelector('.flex.border-b');
-    if (tabBar) {
-      const btns = tabBar.querySelectorAll<HTMLButtonElement>('button');
-      if (btns[0]) btns[0].className = this.tabBtnClass('friends');
-      if (btns[1]) btns[1].className = this.tabBtnClass('messages');
-    }
+
+    if (this.frTabBtn) this.frTabBtn.className = this.tabBtnClass('friends');
+    if (this.msgTabBtn) this.msgTabBtn.className = this.tabBtnClass('messages');
   }
 
   private async loadFriends(): Promise<void> {
