@@ -1,8 +1,9 @@
 import Fastify from 'fastify';
-import 'dotenv/config';
+import { config } from 'dotenv';
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import websocket from '@fastify/websocket';
@@ -20,8 +21,10 @@ import messagesRoutes from './routes/messages.js';
 import tournamentsRoutes from './routes/tournaments.js';
 import friendsRoutes from './routes/friends.js';
 import twoFARoutes from './routes/2fa.js';
+import statsRoutes from './routes/stats.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+config({ path: join(__dirname, '../.env') });
 
 const fastify = Fastify({
 	logger: true,
@@ -37,10 +40,21 @@ await fastify.register(cors, {
 			return cb(null, true);
 		}
 
-		const allowed = (process.env.FRONTEND_URL ?? 'https://localhost:4000');
-		if (origin === allowed || origin.includes('localhost')) {
+		const allowed = (process.env.FRONTEND_URL ?? 'https://localhost:8080');
+		if (origin === allowed) return cb(null, true);
+
+		if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
 			return cb(null, true);
 		}
+		try {
+			const url = new URL(origin);
+			const host = url.hostname;
+			const isPrivate =
+				/^10\./.test(host) ||
+				/^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+				/^192\.168\./.test(host);
+			if (isPrivate) return cb(null, true);
+		} catch (_) {}
 
 		return cb(null, false);
 	},
@@ -68,6 +82,7 @@ await fastify.register(tournamentsRoutes);
 await fastify.register(friendsRoutes);
 await fastify.register(messagesRoutes);
 await fastify.register(twoFARoutes);
+await fastify.register(statsRoutes);
 
 await fastify.register(staticFiles, {
 	root: join(__dirname, '../../frontend/public'),

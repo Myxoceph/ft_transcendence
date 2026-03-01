@@ -11,6 +11,8 @@ export class GameRoom {
 		this.lastTickTime = Date.now();
 		this.tickInterval = null;
 		this.onGameComplete = null;
+		this.player1Ready   = false;
+		this.player2Ready   = false;
 	}
 
 	addPlayer(player) {
@@ -64,6 +66,9 @@ export class GameRoom {
 			return;
 		}
 
+		this.player1._opponentId = this.player2.id;
+		this.player2._opponentId = this.player1.id;
+
 		console.log(`Starting game in room ${this.id}`);
 
 		this.isActive     = true;
@@ -76,6 +81,7 @@ export class GameRoom {
 			roomId: this.id,
 			playerNumber: 1,
 			opponentName: this.player2.name,
+			opponentId: Number(this.player2.id),
 		});
 
 		this.player2.send({
@@ -83,9 +89,20 @@ export class GameRoom {
 			roomId: this.id,
 			playerNumber: 2,
 			opponentName: this.player1.name,
+			opponentId: Number(this.player1.id),
 		});
+	}
 
-		this._startGameLoop();
+	setPlayerReady(playerN) {
+		if (playerN === 1) this.player1Ready = true;
+		if (playerN === 2) this.player2Ready = true;
+
+		if (this.player1Ready && this.player2Ready) {
+			this.player1?.send({ type: 'both_ready' });
+			this.player2?.send({ type: 'both_ready' });
+			this.lastTickTime = Date.now();
+			this._startGameLoop();
+		}
 	}
 
 	_startGameLoop() {
@@ -108,7 +125,7 @@ export class GameRoom {
 		if (!this.isActive || !this.player1 || !this.player2) return;
 
 		const now       = Date.now();
-		const deltaTime = Math.min((now - this.lastTickTime) / 1000, 0.05); // max 50ms cap
+		const deltaTime = Math.min((now - this.lastTickTime) / 1000, 0.05);
 
 		this.lastTickTime = now;
 
@@ -206,14 +223,42 @@ export class GameRoom {
 			`Game Over! Player ${winner} wins! Final score: ${this.gameState.score.player1} - ${this.gameState.score.player2}`
 		);
 
+		this.onMatchResult?.({
+			player1Id:    parseInt(this.player1.id),
+			player2Id:    parseInt(this.player2.id),
+			player1Score: this.gameState.score.player1,
+			player2Score: this.gameState.score.player2,
+			winnerId:     winner === 1
+				? parseInt(this.player1.id)
+				: parseInt(this.player2.id),
+		});
+
 		this._finalizeGame();
 	}
 
 	_notifyOpponentDisconnected() {
 		const remaining = this.player1 || this.player2;
+		const disconnected = this.player1 ? this.player2 : this.player1;
 
 		if (remaining) {
 			remaining.send({ type: 'opponent_disconnected' });
+		}
+
+		if (remaining && disconnected === null) {
+			const p1 = this.player1;
+			const p2 = this.player2;
+			if (p1 || p2) {
+				const winner  = p1 ?? p2;
+				if (winner._opponentId) {
+					this.onMatchResult?.({
+						player1Id:    parseInt(winner.id),
+						player2Id:    parseInt(winner._opponentId),
+						player1Score: this.gameState.score[p1 ? 'player1' : 'player2'],
+						player2Score: this.gameState.score[p1 ? 'player2' : 'player1'],
+						winnerId:     parseInt(winner.id),
+					});
+				}
+			}
 		}
 
 		this._finalizeGame();

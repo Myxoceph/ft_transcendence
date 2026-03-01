@@ -210,6 +210,64 @@ export default async function tournamentsRoutes(fastify) {
 		}
 	);
 
+	fastify.post(
+		'/tournaments/:id/matches',
+		{
+			preHandler: fastify.authGuard,
+			schema: {
+				params: {
+					type: 'object',
+					required: ['id'],
+					properties: {
+						id: { type: 'string', pattern: '^[0-9]+$' },
+					},
+				},
+				body: {
+					type: 'object',
+					required: ['round', 'matchNumber', 'player1Id', 'player2Id'],
+					additionalProperties: false,
+					properties: {
+						round:       { type: 'string', enum: ['quarterfinals', 'semifinals', 'finals'] },
+						matchNumber: { type: 'integer', minimum: 1 },
+						player1Id:   { type: 'integer' },
+						player2Id:   { type: 'integer' },
+					},
+				},
+			},
+		},
+		async (request, reply) => {
+			const tournamentId = parseInt(request.params.id, 10);
+			const { round, matchNumber, player1Id, player2Id } = request.body;
+
+			const tournament = getTournamentById(tournamentId);
+			if (!tournament) {
+				reply.code(404);
+				return { error: 'Tournament not found' };
+			}
+
+			if (tournament.status !== 'active') {
+				reply.code(400);
+				return { error: 'Tournament must be active to create matches' };
+			}
+
+			if (player1Id === player2Id) {
+				reply.code(400);
+				return { error: 'Players must be different' };
+			}
+
+			if (!isUserInTournament(tournamentId, player1Id) || !isUserInTournament(tournamentId, player2Id)) {
+				reply.code(400);
+				return { error: 'Both players must be participants of this tournament' };
+			}
+
+			const result = createMatch({ tournamentId, round, matchNumber, player1Id, player2Id });
+			const match  = getMatchById(result.lastInsertRowid);
+
+			reply.code(201);
+			return { match };
+		}
+	);
+
 	fastify.patch(
 		'/matches/:id',
 		{

@@ -1,6 +1,6 @@
 import { Router } from '../core/Router.js';
 import { state } from '../core/StateManager.js';
-import { apiLogin, apiRegister, apiGetMe, redirectToGoogle, api2FAAuthenticate } from '../utils/api.js';
+import { apiLogin, apiRegister, apiGetMe, redirectToGoogle, api2FAAuthenticate, setToken } from '../utils/api.js';
 import { i18n, type Locale } from '../core/i18n.js';
 
 type Tab = 'login' | 'register' | 'twofa';
@@ -23,6 +23,8 @@ export class AuthScreen {
     this._unsubI18n?.();
     this._unsubI18n = null;
     this._container = container;
+    this.currentTab = 'login';
+    this.twoFATempToken = null;
     this.element.innerHTML = '';
     this.element.className = [
       'relative', 'w-full', 'h-full',
@@ -349,7 +351,27 @@ export class AuthScreen {
     this.router.navigate(user.username ? '/menu' : '/profile');
   }
 
-  private handleGoogleCallback(): void {}
+  private handleGoogleCallback(): void {
+    const params      = new URLSearchParams(window.location.search);
+    const token       = params.get('token');
+    const requires2FA = params.get('requires2FA');
+    const tempToken   = params.get('tempToken');
+
+    if (token) {
+      setToken(token);
+      window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+      this.onAuthSuccess().catch(() => {});
+      return;
+    }
+
+    if (requires2FA === 'true' && tempToken) {
+      this.twoFATempToken = tempToken;
+      window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+      this.currentTab = 'twofa';
+      const formContainer = this.element.querySelector('#auth-form-container') as HTMLDivElement | null;
+      if (formContainer) this.renderForm(formContainer);
+    }
+  }
 
   private validateLogin(email: string, pass: string): string | null {
     if (!email) return '> EMAIL IS REQUIRED';

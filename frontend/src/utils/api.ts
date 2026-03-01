@@ -168,6 +168,20 @@ export async function apiSetLanguage(language: string): Promise<void> {
   });
 }
 
+export async function apiUpdateEmail(email: string): Promise<AuthUser> {
+  return request('/me/email', {
+    method: 'PATCH',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function apiChangePassword(currentPassword: string, newPassword: string): Promise<{ success: boolean }> {
+  return request('/me/password', {
+    method: 'PATCH',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+}
+
 export async function apiUploadAvatar(file: File): Promise<AuthUser> {
   const token = getToken();
   const formData = new FormData();
@@ -287,6 +301,53 @@ export async function apiBlockUser(userId: number): Promise<{ success: boolean }
 
 export async function apiUnblockUser(userId: number): Promise<{ success: boolean }> {
   return request(`/friends/${userId}/block`, { method: 'DELETE' });
+}
+
+export interface UserStats {
+  wins: number;
+  losses: number;
+  total_games: number;
+  online_wins: number;
+  online_losses: number;
+  online_total: number;
+  tournament_wins: number;
+  tournament_losses: number;
+  tournament_total: number;
+}
+
+export interface UserStatsResponse {
+  user_id: number;
+  username: string | null;
+  stats: UserStats;
+}
+
+export interface MatchHistoryEntry {
+  id: number;
+  mode: 'online' | 'tournament';
+  played_at: string | null;
+  tournament_id: number | null;
+  opponent_id: number;
+  opponent_username: string | null;
+  opponent_avatar: string | null;
+  user_score: number;
+  opponent_score: number;
+  result: 'win' | 'loss' | 'draw';
+}
+
+export async function apiGetUserStats(userId: number): Promise<UserStatsResponse> {
+  return request(`/users/${userId}/stats`);
+}
+
+export async function apiGetUserMatchHistory(userId: number): Promise<{ user_id: number; username: string | null; match_history: MatchHistoryEntry[] }> {
+  return request(`/users/${userId}/match-history`);
+}
+
+export async function apiGetMyStats(): Promise<{ stats: UserStats }> {
+  return request('/me/stats');
+}
+
+export async function apiGetMyMatchHistory(): Promise<{ match_history: MatchHistoryEntry[] }> {
+  return request('/me/match-history');
 }
 
 export interface Tournament {

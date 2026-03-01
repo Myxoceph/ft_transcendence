@@ -5,7 +5,7 @@ import { animLoop } from '../utils/dom.js';
 import { clearToken, BASE_URL, apiGetUnreadCount } from '../utils/api.js';
 import { i18n } from '../core/i18n.js';
 
-const MENU_ROUTES = ['/game', '/tournament', '/settings', '/game/online', '/chat'] as const;
+const MENU_ROUTES = ['/game', '/tournament', '/settings', '/game/online', '/profile'] as const;
 type MenuRoute = typeof MENU_ROUTES[number];
 
 export class MenuScreen {
@@ -66,7 +66,7 @@ export class MenuScreen {
       { shortcut: '[2]', labelKey: 'menu_tournament', route: '/tournament' },
       { shortcut: '[3]', labelKey: 'menu_settings',   route: '/settings' },
       { shortcut: '[4]', labelKey: 'menu_online',     route: '/game/online' },
-      { shortcut: '[5]', labelKey: 'menu_chat',       route: '/chat' },
+      { shortcut: '[5]', labelKey: 'menu_chat',       route: '/profile' },
     ] as const;
 
     MENU_OPTIONS_I18N.forEach((opt, i) => {
@@ -80,7 +80,7 @@ export class MenuScreen {
       });
       const btnEl = btn.render();
 
-      if (opt.route === '/chat') {
+      if (opt.route === '/profile') {
         const wrap = document.createElement('div');
         wrap.className = 'relative w-full';
         wrap.appendChild(btnEl);
@@ -125,7 +125,7 @@ export class MenuScreen {
       'hover:opacity-80 transition-opacity duration-150',
     ].join(' ');
     profileWidget.title = 'Edit Profile';
-    profileWidget.addEventListener('click', () => this.router.navigate('/profile'));
+    profileWidget.addEventListener('click', () => this.router.navigate('/edit-profile'));
 
     const avatarEl = document.createElement('div');
     avatarEl.className = [

@@ -218,13 +218,17 @@ function initGame(player1Name: string, player2Name: string, settings?: Record<st
 	));
 
 	collisionSystem.registerCollisionCallback(ballEntity.id, (event: CollisionEvent) => {
-		const ball        = event.entityA.id === ballEntity.id ? event.entityA : event.entityB;
-		const ballVel     = ball.getComponent<VelocityComponent>('Velocity');
+		const ballVel = ballEntity.getComponent<VelocityComponent>('Velocity');
 		if (!ballVel) return;
-		const reflected   = CollisionDetection.reflect(ballVel.linear, event.normal);
+
+		const isBallA = event.entityA.id === ballEntity.id;
+		const dot     = Vector3.Dot(ballVel.linear, event.normal);
+		if (isBallA ? dot <= 0 : dot >= 0) return;
+
+		const reflected = CollisionDetection.reflect(ballVel.linear, event.normal);
 		ballVel.linear.copyFrom(reflected);
-		const speed       = ballVel.linear.length();
-		ballVel.linear.normalize().scaleInPlace(speed * 1.01);
+		const speed = ballVel.linear.length();
+		ballVel.linear.normalize().scaleInPlace(speed * 1.05);
 	});
 
 	// ── Top sıfırlama ─────────────────────────────────────────────
@@ -251,11 +255,10 @@ function initGame(player1Name: string, player2Name: string, settings?: Record<st
 
 		world.update(deltaTime);
 
-		// Paddle sınır kontrolü
 		for (const entity of [paddle1Entity, paddle2Entity]) {
 			const t = entity.getComponent<TransformComponent>('Transform');
 			if (t) {
-				const half = ARENA_HEIGHT / 2 - 1.5;
+				const half = ARENA_HEIGHT / 2 - 0.25 - 1.5; // 4.25
 				if (t.position.z < -half) t.position.z = -half;
 				if (t.position.z > +half) t.position.z = +half;
 			}
@@ -290,7 +293,7 @@ function initGame(player1Name: string, player2Name: string, settings?: Record<st
 
 let onlineWsCleanup: (() => void) | null = null;
 
-function initOnlineGame(playerName: string, token: string): void {
+function initOnlineGame(playerName: string, token: string, inviteRoomId?: string): void {
 	if (isInitialized) {
 		if (onlineWsCleanup) { onlineWsCleanup(); onlineWsCleanup = null; }
 		engineInstance?.dispose();
@@ -388,10 +391,20 @@ function initOnlineGame(playerName: string, token: string): void {
 	const ws = new WebSocket(`wss://${window.location.hostname}:4000/ws?token=${token}`);
 	let inputTick: ReturnType<typeof setInterval> | null = null;
 
-	ws.onopen = () => {
-		ws.send(JSON.stringify({ type: 'find_match' }));
+	const onPlayerReady = () => {
+		if (ws.readyState === WebSocket.OPEN) {
+			ws.send(JSON.stringify({ type: 'player_ready' }));
+		}
+	};
+	window.addEventListener('pong:online:playerReady', onPlayerReady);
 
-		window.dispatchEvent(new CustomEvent('pong:online:waiting'));
+	ws.onopen = () => {
+		if (inviteRoomId) {
+			ws.send(JSON.stringify({ type: 'join_room', roomId: inviteRoomId }));
+		} else {
+			ws.send(JSON.stringify({ type: 'find_match' }));
+			window.dispatchEvent(new CustomEvent('pong:online:waiting'));
+		}
 
 		// 60fps input gönder
 		inputTick = setInterval(() => {
@@ -411,8 +424,12 @@ function initOnlineGame(playerName: string, token: string): void {
 					myPlayerNumber = msg.playerNumber as 1 | 2;
 					opponentName   = msg.opponentName ?? 'Opponent';
 					window.dispatchEvent(new CustomEvent('pong:online:matchFound', {
-						detail: { playerNumber: myPlayerNumber, opponentName }
+						detail: { playerNumber: myPlayerNumber, opponentName, opponentId: msg.opponentId ?? null }
 					}));
+					break;
+
+				case 'both_ready':
+					window.dispatchEvent(new CustomEvent('pong:online:bothReady'));
 					break;
 
 				case 'game_state':
@@ -459,6 +476,7 @@ function initOnlineGame(playerName: string, token: string): void {
 		if (inputTick) { clearInterval(inputTick); inputTick = null; }
 		window.removeEventListener('keydown', onKD);
 		window.removeEventListener('keyup',   onKU);
+		window.removeEventListener('pong:online:playerReady', onPlayerReady);
 		if (ws.readyState !== WebSocket.CLOSED && ws.readyState !== WebSocket.CLOSING) ws.close();
 	}
 
@@ -483,7 +501,7 @@ window.addEventListener('pong:start', (e: Event) => {
 	}>).detail;
 
 	if (detail.mode === 'online') {
-		initOnlineGame(detail.playerName ?? 'Player', detail.token ?? '');
+		initOnlineGame(detail.playerName ?? 'Player', detail.token ?? '', (detail as any).inviteRoomId);
 	} else {
 		initGame(detail.player1 ?? 'Player 1', detail.player2 ?? 'Player 2', detail.settings);
 	}
