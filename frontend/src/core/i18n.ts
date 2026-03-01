@@ -86,6 +86,17 @@ export interface Translations {
   chat_sent:         string;
   chat_failed_msgs:  string;
 
+  friends_title:        string;
+  friends_stats:        string;
+  friends_wins:         string;
+  friends_losses:       string;
+  friends_winrate:      string;
+  friends_total_games:  string;
+  friends_message_btn:  string;
+  friends_member_since: string;
+  friends_email:        string;
+  friends_select_friend: string;
+
   tournament_title:  string;
 
   tfa_section:         string;
@@ -113,7 +124,7 @@ const en: Translations = {
   menu_tournament:  'TOURNAMENT MODE',
   menu_settings:    'SETTINGS',
   menu_online:      'ONLINE MULTIPLAYER',
-  menu_chat:        'LIVE CHAT',
+  menu_chat:        'FRIENDS',
   menu_insert_coin: '— INSERT COIN —',
   menu_logout:      '[LOGOUT]',
 
@@ -193,6 +204,17 @@ const en: Translations = {
   chat_sent:         'SENT',
   chat_failed_msgs:  'Failed to load messages',
 
+  friends_title:        'FRIENDS',
+  friends_stats:        'STATS',
+  friends_wins:         'WINS',
+  friends_losses:       'LOSSES',
+  friends_winrate:      'WIN RATE',
+  friends_total_games:  'TOTAL GAMES',
+  friends_message_btn:  'MESSAGE',
+  friends_member_since: 'FRIENDS SINCE',
+  friends_email:        'EMAIL',
+  friends_select_friend: 'Select a friend\nto view their profile',
+
   tournament_title:  'TOURNAMENT',
 
   tfa_section:         'TWO-FACTOR AUTH (2FA)',
@@ -220,7 +242,7 @@ const tr: Translations = {
   menu_tournament:  'TURNUVA MODU',
   menu_settings:    'AYARLAR',
   menu_online:      'ÇEVRIMIÇI ÇOKLU OYUNCU',
-  menu_chat:        'CANLI SOHBET',
+  menu_chat:        'ARKADAŞLAR',
   menu_insert_coin: '— PARA YATIRIN —',
   menu_logout:      '[ÇIKIŞ]',
 
@@ -300,6 +322,17 @@ const tr: Translations = {
   chat_sent:         'GÖNDERİLDİ',
   chat_failed_msgs:  'Mesajlar yüklenemedi',
 
+  friends_title:        'ARKADAŞLAR',
+  friends_stats:        'İSTATİSTİKLER',
+  friends_wins:         'GALİBİYET',
+  friends_losses:       'MAĞLUBİYET',
+  friends_winrate:      'KAZANMA ORANI',
+  friends_total_games:  'TOPLAM OYUN',
+  friends_message_btn:  'MESAJ',
+  friends_member_since: 'ARKADAŞLIK TARİHİ',
+  friends_email:        'E-POSTA',
+  friends_select_friend: 'Profilini görüntülemek için\nbir arkadaş seçin',
+
   tournament_title:  'TURNUVA',
 
   tfa_section:         'İKİ FAKTÖRLÜ DOĞRULAMA (2FA)',
@@ -327,7 +360,7 @@ const fr: Translations = {
   menu_tournament:  'MODE TOURNOI',
   menu_settings:    'PARAMÈTRES',
   menu_online:      'MULTIJOUEUR EN LIGNE',
-  menu_chat:        'CHAT EN DIRECT',
+  menu_chat:        'AMIS',
   menu_insert_coin: '— INSÉREZ UNE PIÈCE —',
   menu_logout:      '[DÉCONNEXION]',
 
@@ -406,6 +439,17 @@ const fr: Translations = {
   chat_pending:      'EN ATTENTE',
   chat_sent:         'ENVOYÉ',
   chat_failed_msgs:  'Impossible de charger les messages',
+
+  friends_title:        'AMIS',
+  friends_stats:        'STATISTIQUES',
+  friends_wins:         'VICTOIRES',
+  friends_losses:       'DÉFAITES',
+  friends_winrate:      'TAUX DE VICTOIRE',
+  friends_total_games:  'TOTAL DE PARTIES',
+  friends_message_btn:  'MESSAGE',
+  friends_member_since: 'AMIS DEPUIS',
+  friends_email:        'E-MAIL',
+  friends_select_friend: 'Sélectionnez un ami\npour voir son profil',
 
   tournament_title:  'TOURNOI',
 

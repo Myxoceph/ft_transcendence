@@ -24,6 +24,7 @@ import {
   apiRemoveFriend,
   apiBlockUser,
   apiUnblockUser,
+  apiGetUserProfile,
 } from '../utils/api.js';
 
 export class ChatScreen {
@@ -37,7 +38,7 @@ export class ChatScreen {
   private typingUserIds = new Set<number>();
   private inputTypingTimer: ReturnType<typeof setTimeout> | null = null;
 
-  private activeTab: 'messages' | 'friends' = 'messages';
+  private activeTab: 'messages' | 'friends' = 'friends';
   private friends: Friend[] = [];
   private friendRequests: { incoming: FriendRequest[]; sent: FriendRequest[] } = { incoming: [], sent: [] };
   private activeConvStatus: FriendStatus = 'none';
@@ -156,7 +157,7 @@ export class ChatScreen {
 
     const title = document.createElement('span');
     title.className = 'font-pixel text-sm text-purple-300 tracking-widest';
-    title.textContent = 'LIVE CHAT';
+    title.textContent = i18n.t('friends_title');
     left.appendChild(title);
 
     const connBadge = document.createElement('span');
@@ -232,15 +233,15 @@ export class ChatScreen {
     newChatBtn.title = 'New chat';
     newChatBtn.addEventListener('click', () => this.openNewChatOverlay());
 
-    tabBar.append(msgTab, frTab, newChatBtn);
+    tabBar.append(frTab, msgTab, newChatBtn);
     panel.appendChild(tabBar);
 
     const list = document.createElement('div');
-    list.className = 'flex-1 overflow-y-auto scrollbar-thin';
+    list.className = 'flex-1 overflow-y-auto scrollbar-thin hidden';
     this.convListEl = list;
 
     const friendsPanel = document.createElement('div');
-    friendsPanel.className = 'flex-1 overflow-y-auto scrollbar-thin hidden';
+    friendsPanel.className = 'flex-1 overflow-y-auto scrollbar-thin';
     this.friendsTabEl = friendsPanel;
 
     panel.appendChild(list);
@@ -261,10 +262,10 @@ export class ChatScreen {
 
     const emptyIcon = document.createElement('div');
     emptyIcon.className = 'text-5xl opacity-20';
-    emptyIcon.textContent = '💬';
+    emptyIcon.textContent = '�';
     const emptyText = document.createElement('p');
     emptyText.className = 'font-pixel text-[9px] text-purple-600 leading-relaxed uppercase tracking-widest';
-    emptyText.textContent = 'Select a conversation\nor start a new one';
+    emptyText.textContent = i18n.t('friends_select_friend');
     empty.append(emptyIcon, emptyText);
     panel.appendChild(empty);
 
@@ -842,8 +843,8 @@ export class ChatScreen {
     const tabBar = this.convListEl.parentElement?.querySelector('.flex.border-b');
     if (tabBar) {
       const btns = tabBar.querySelectorAll<HTMLButtonElement>('button');
-      if (btns[0]) btns[0].className = this.tabBtnClass('messages');
-      if (btns[1]) btns[1].className = this.tabBtnClass('friends');
+      if (btns[0]) btns[0].className = this.tabBtnClass('friends');
+      if (btns[1]) btns[1].className = this.tabBtnClass('messages');
     }
   }
 
@@ -967,6 +968,112 @@ export class ChatScreen {
     btn.appendChild(info);
 
     btn.addEventListener('click', () => {
+      this.openFriendProfile(f);
+    });
+    return btn;
+  }
+
+  private async openFriendProfile(f: Friend): Promise<void> {
+    this.activeConv = null;
+    if (!this.msgPaneEl) return;
+    this.msgPaneEl.innerHTML = '';
+
+    /* ── header ── */
+    const header = document.createElement('div');
+    header.className = 'flex items-center gap-3 px-4 py-3 border-b border-purple-900/50 flex-shrink-0';
+
+    const headerName = document.createElement('span');
+    headerName.className = 'font-pixel text-xs text-purple-200';
+    headerName.textContent = f.username ?? `User #${f.user_id}`;
+    header.appendChild(headerName);
+
+    this.msgPaneEl.appendChild(header);
+
+    /* ── scrollable content ── */
+    const content = document.createElement('div');
+    content.className = 'flex-1 overflow-y-auto px-6 py-6 flex flex-col items-center gap-5';
+
+    /* avatar */
+    const avatarRing = document.createElement('div');
+    avatarRing.className = [
+      'relative w-28 h-28 rounded-full',
+      'border-4 border-purple-600',
+      'shadow-[0_0_30px_rgba(147,51,234,0.5)]',
+      'overflow-hidden',
+    ].join(' ');
+    const avInner = this.buildAvatar(f.avatar_url, f.username ?? 'U', 'w-full h-full');
+    avInner.className = 'w-full h-full rounded-full overflow-hidden';
+    avatarRing.appendChild(avInner);
+    if (f.is_online) {
+      const dot = document.createElement('span');
+      dot.className = 'absolute bottom-1 right-1 w-4 h-4 bg-green-400 rounded-full border-2 border-[#1F1135]';
+      avatarRing.appendChild(dot);
+    }
+    content.appendChild(avatarRing);
+
+    /* name + status */
+    const nameSection = document.createElement('div');
+    nameSection.className = 'text-center';
+    const displayName = document.createElement('h2');
+    displayName.className = 'font-pixel text-sm text-purple-200 tracking-wider';
+    displayName.textContent = f.username ?? `User #${f.user_id}`;
+    const statusBadge = document.createElement('div');
+    statusBadge.className = 'flex items-center justify-center gap-1 mt-1';
+    const sDot = document.createElement('span');
+    sDot.className = f.is_online ? 'text-green-400 text-xs' : 'text-gray-500 text-xs';
+    sDot.textContent = '⬤';
+    const sText = document.createElement('span');
+    sText.className = `font-mono text-[9px] ${f.is_online ? 'text-green-400' : 'text-gray-500'}`;
+    sText.textContent = f.is_online ? 'Online' : 'Offline';
+    statusBadge.append(sDot, sText);
+    nameSection.append(displayName, statusBadge);
+    content.appendChild(nameSection);
+
+    /* info card (member since + email placeholder) */
+    const infoCard = document.createElement('div');
+    infoCard.className = 'w-full max-w-xs bg-black/40 border border-purple-800/50 rounded-lg px-4 py-3 flex flex-col gap-2';
+
+    const memberRow = document.createElement('div');
+    memberRow.className = 'flex justify-between items-center';
+    const memberLabel = document.createElement('span');
+    memberLabel.className = 'font-pixel text-[8px] text-purple-600 tracking-wider';
+    memberLabel.textContent = i18n.t('friends_member_since');
+    const memberValue = document.createElement('span');
+    memberValue.className = 'font-mono text-[9px] text-purple-300';
+    memberValue.textContent = f.friends_since ? new Date(f.friends_since).toLocaleDateString() : '—';
+    memberRow.append(memberLabel, memberValue);
+    infoCard.appendChild(memberRow);
+    content.appendChild(infoCard);
+
+    /* stats card */
+    const statsCard = document.createElement('div');
+    statsCard.className = 'w-full max-w-xs bg-black/40 border border-purple-800/50 rounded-lg px-4 py-3';
+    const statsTitle = document.createElement('div');
+    statsTitle.className = 'font-pixel text-[8px] text-purple-500 tracking-widest uppercase mb-3 text-center';
+    statsTitle.textContent = i18n.t('friends_stats');
+    statsCard.appendChild(statsTitle);
+    const statsGrid = document.createElement('div');
+    statsGrid.className = 'grid grid-cols-3 gap-3 text-center';
+    const loadingEl = document.createElement('div');
+    loadingEl.className = 'col-span-3 font-mono text-[9px] text-purple-700 py-2';
+    loadingEl.textContent = '...';
+    statsGrid.appendChild(loadingEl);
+    statsCard.appendChild(statsGrid);
+    content.appendChild(statsCard);
+
+    /* action buttons */
+    const actions = document.createElement('div');
+    actions.className = 'flex gap-2 mt-2';
+
+    const msgBtn = document.createElement('button');
+    msgBtn.className = [
+      'flex items-center gap-1.5 px-4 py-2 font-pixel text-[8px]',
+      'bg-purple-700 hover:bg-purple-600 active:bg-purple-800',
+      'border border-purple-500 hover:border-purple-300',
+      'text-purple-100 rounded transition-all duration-150 focus:outline-none',
+    ].join(' ');
+    msgBtn.textContent = `💬 ${i18n.t('friends_message_btn')}`;
+    msgBtn.addEventListener('click', () => {
       const existing = this.conversations.find(c => c.user_id === f.user_id);
       const conv: Conversation = existing ?? {
         user_id: f.user_id, username: f.username,
@@ -979,7 +1086,116 @@ export class ChatScreen {
       this.renderConvList();
       this.openConversation(conv);
     });
-    return btn;
+
+    const removeBtn = document.createElement('button');
+    removeBtn.className = [
+      'px-3 py-2 font-pixel text-[8px]',
+      'bg-red-900/20 hover:bg-red-800/30',
+      'border border-red-900 text-red-500',
+      'rounded transition-all duration-150 focus:outline-none',
+    ].join(' ');
+    removeBtn.textContent = i18n.t('chat_remove');
+    removeBtn.addEventListener('click', async () => {
+      if (!confirm('Remove friend?')) return;
+      await apiRemoveFriend(f.user_id).catch(() => {});
+      this.loadFriends().catch(() => {});
+      this.resetRightPanel();
+    });
+
+    const blockBtn = document.createElement('button');
+    blockBtn.className = [
+      'px-3 py-2 font-pixel text-[8px]',
+      'bg-red-950/40 hover:bg-red-900/40',
+      'border border-red-900 text-red-600 hover:text-red-400',
+      'rounded transition-all duration-150 focus:outline-none',
+    ].join(' ');
+    blockBtn.textContent = i18n.t('chat_block');
+    blockBtn.addEventListener('click', async () => {
+      if (!confirm('Block this user?')) return;
+      await apiBlockUser(f.user_id).catch(() => {});
+      this.loadFriends().catch(() => {});
+      this.resetRightPanel();
+    });
+
+    actions.append(msgBtn, removeBtn, blockBtn);
+    content.appendChild(actions);
+
+    this.msgPaneEl.appendChild(content);
+
+    /* ── fetch profile + stats ── */
+    try {
+      const profile = await apiGetUserProfile(f.user_id);
+      statsGrid.innerHTML = '';
+
+      const wins = profile.stats?.wins ?? 0;
+      const losses = profile.stats?.losses ?? 0;
+      const total = profile.stats?.total_games ?? (wins + losses);
+      const winrate = total > 0 ? Math.round((wins / total) * 100) : 0;
+
+      const makeStatBox = (label: string, value: string, color: string) => {
+        const box = document.createElement('div');
+        box.className = 'flex flex-col items-center gap-1';
+        const val = document.createElement('span');
+        val.className = `font-pixel text-sm ${color}`;
+        val.textContent = value;
+        const lab = document.createElement('span');
+        lab.className = 'font-pixel text-[7px] text-purple-600 tracking-wider';
+        lab.textContent = label;
+        box.append(val, lab);
+        return box;
+      };
+
+      statsGrid.appendChild(makeStatBox(i18n.t('friends_wins'), String(wins), 'text-green-400'));
+      statsGrid.appendChild(makeStatBox(i18n.t('friends_losses'), String(losses), 'text-red-400'));
+      statsGrid.appendChild(makeStatBox(i18n.t('friends_winrate'), `${winrate}%`, 'text-cyan-400'));
+
+      const totalRow = document.createElement('div');
+      totalRow.className = 'col-span-3 mt-2 pt-2 border-t border-purple-900/30 text-center';
+      const totalLabel = document.createElement('span');
+      totalLabel.className = 'font-mono text-[8px] text-purple-600';
+      totalLabel.textContent = `${i18n.t('friends_total_games')}: `;
+      const totalValue = document.createElement('span');
+      totalValue.className = 'font-mono text-[8px] text-purple-300';
+      totalValue.textContent = String(total);
+      totalRow.append(totalLabel, totalValue);
+      statsGrid.appendChild(totalRow);
+
+      /* email info */
+      if (profile.email) {
+        const emailRow = document.createElement('div');
+        emailRow.className = 'flex justify-between items-center';
+        const emailLabel = document.createElement('span');
+        emailLabel.className = 'font-pixel text-[8px] text-purple-600 tracking-wider';
+        emailLabel.textContent = i18n.t('friends_email');
+        const emailValue = document.createElement('span');
+        emailValue.className = 'font-mono text-[9px] text-purple-300 truncate max-w-[180px]';
+        emailValue.textContent = profile.email;
+        emailRow.append(emailLabel, emailValue);
+        infoCard.appendChild(emailRow);
+      }
+    } catch {
+      statsGrid.innerHTML = '';
+      const errEl = document.createElement('div');
+      errEl.className = 'col-span-3 font-mono text-[9px] text-purple-700 py-2 text-center';
+      errEl.textContent = 'Stats unavailable';
+      statsGrid.appendChild(errEl);
+    }
+  }
+
+  private resetRightPanel(): void {
+    if (!this.msgPaneEl) return;
+    this.msgPaneEl.innerHTML = '';
+    const empty = document.createElement('div');
+    empty.className = 'flex flex-col items-center justify-center flex-1 gap-3 text-center px-6';
+    this.emptyRightEl = empty;
+    const emptyIcon = document.createElement('div');
+    emptyIcon.className = 'text-5xl opacity-20';
+    emptyIcon.textContent = '👥';
+    const emptyText = document.createElement('p');
+    emptyText.className = 'font-pixel text-[9px] text-purple-600 leading-relaxed uppercase tracking-widest';
+    emptyText.textContent = i18n.t('friends_select_friend');
+    empty.append(emptyIcon, emptyText);
+    this.msgPaneEl.appendChild(empty);
   }
 
   private onFriendPresence(userId: number, online: boolean): void {

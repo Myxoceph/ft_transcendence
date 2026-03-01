@@ -289,6 +289,26 @@ export async function apiUnblockUser(userId: number): Promise<{ success: boolean
   return request(`/friends/${userId}/block`, { method: 'DELETE' });
 }
 
+export interface UserStats {
+  wins: number;
+  losses: number;
+  total_games: number;
+}
+
+export interface UserProfile {
+  id: number;
+  email: string;
+  username: string | null;
+  avatar_url: string | null;
+  status: string;
+  created_at: string;
+  stats: UserStats;
+}
+
+export async function apiGetUserProfile(userId: number): Promise<UserProfile> {
+  return request(`/users/${userId}/profile`);
+}
+
 export interface Tournament {
   id: number;
   name: string;
