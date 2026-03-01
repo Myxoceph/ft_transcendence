@@ -46,7 +46,7 @@ class ChatServiceClass {
   }
 
   private _open(token: string): void {
-    const url = `ws://${window.location.hostname}:4000/ws?token=${token}`;
+    const url = `wss://${window.location.hostname}:4000/ws?token=${token}`;
     this.ws = new WebSocket(url);
 
     this.ws.onopen = () => {

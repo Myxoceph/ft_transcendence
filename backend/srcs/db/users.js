@@ -40,7 +40,7 @@ export function getAllUsers() {
 	return db
 		.prepare(
 			`
-	SELECT id, email, created_at
+	SELECT id, email, username, avatar_url, status, created_at
 	FROM users
 	ORDER BY created_at DESC
 `

@@ -87,6 +87,25 @@ export interface Translations {
   chat_failed_msgs:  string;
 
   tournament_title:  string;
+
+  tfa_section:         string;
+  tfa_enabled:         string;
+  tfa_disabled:        string;
+  tfa_enable:          string;
+  tfa_disable:         string;
+  tfa_setup_title:     string;
+  tfa_setup_desc:      string;
+  tfa_verify:          string;
+  tfa_confirm_disable: string;
+  tfa_code_ph:         string;
+  tfa_success_on:      string;
+  tfa_success_off:     string;
+  tfa_prompt_title:    string;
+  tfa_prompt_desc:     string;
+  tfa_authenticate:    string;
+  tfa_back:            string;
+  tfa_loading:         string;
+  tfa_error:           string;
 }
 
 const en: Translations = {
@@ -175,6 +194,25 @@ const en: Translations = {
   chat_failed_msgs:  'Failed to load messages',
 
   tournament_title:  'TOURNAMENT',
+
+  tfa_section:         'TWO-FACTOR AUTH (2FA)',
+  tfa_enabled:         '✓ 2FA ENABLED',
+  tfa_disabled:        '✗ 2FA DISABLED',
+  tfa_enable:          'ENABLE 2FA',
+  tfa_disable:         'DISABLE 2FA',
+  tfa_setup_title:     'SCAN QR CODE',
+  tfa_setup_desc:      'Scan with Google Authenticator or Authy, then enter the 6-digit code to confirm.',
+  tfa_verify:          'VERIFY & ENABLE',
+  tfa_confirm_disable: 'DISABLE',
+  tfa_code_ph:         '000000',
+  tfa_success_on:      '✓ 2FA ACTIVATED',
+  tfa_success_off:     '✓ 2FA DEACTIVATED',
+  tfa_prompt_title:    'AUTHENTICATION REQUIRED',
+  tfa_prompt_desc:     'Enter the 6-digit code from your authenticator app.',
+  tfa_authenticate:    'VERIFY CODE',
+  tfa_back:            '← BACK TO LOGIN',
+  tfa_loading:         'VERIFYING...',
+  tfa_error:           'Invalid code. Try again.',
 };
 
 const tr: Translations = {
@@ -263,6 +301,25 @@ const tr: Translations = {
   chat_failed_msgs:  'Mesajlar yüklenemedi',
 
   tournament_title:  'TURNUVA',
+
+  tfa_section:         'İKİ FAKTÖRLÜ DOĞRULAMA (2FA)',
+  tfa_enabled:         '✓ 2FA AKTİF',
+  tfa_disabled:        '✗ 2FA DEVRE DIŞI',
+  tfa_enable:          '2FAʼYı ETKINLEŞTİR',
+  tfa_disable:         '2FAʼYı DEVRE DIŞI BIRAK',
+  tfa_setup_title:     'QR KODU TARAT',
+  tfa_setup_desc:      'Google Authenticator veya Authy ile tarayın, ardından 6 haneli kodu girin.',
+  tfa_verify:          'DOĞRULA & ETKINLEŞTİR',
+  tfa_confirm_disable: 'DEVRE DIŞI BIRAK',
+  tfa_code_ph:         '000000',
+  tfa_success_on:      '✓ 2FA ETKINLEŞTİRİLDİ',
+  tfa_success_off:     '✓ 2FA DEVRE DIŞI BIRAKILDI',
+  tfa_prompt_title:    'KİMLİK DOĞRULAMASI',
+  tfa_prompt_desc:     'Kimlik doğrulama uygulamanızdaki 6 haneli kodu girin.',
+  tfa_authenticate:    'KODU DOĞRULA',
+  tfa_back:            '← GİRİŞE DÖN',
+  tfa_loading:         'DOĞRULANIYOR...',
+  tfa_error:           'Hatalı kod. Tekrar deneyin.',
 };
 
 const fr: Translations = {
@@ -351,6 +408,25 @@ const fr: Translations = {
   chat_failed_msgs:  'Impossible de charger les messages',
 
   tournament_title:  'TOURNOI',
+
+  tfa_section:         'DOUBLE AUTHENTIFICATION (2FA)',
+  tfa_enabled:         '✓ 2FA ACTIVÉE',
+  tfa_disabled:        '✗ 2FA DÉSACTIVÉE',
+  tfa_enable:          'ACTIVER 2FA',
+  tfa_disable:         'DÉSACTIVER 2FA',
+  tfa_setup_title:     'SCANNER LE QR CODE',
+  tfa_setup_desc:      'Scannez avec Google Authenticator ou Authy, puis entrez le code à 6 chiffres.',
+  tfa_verify:          'VÉRIFIER & ACTIVER',
+  tfa_confirm_disable: 'DÉSACTIVER',
+  tfa_code_ph:         '000000',
+  tfa_success_on:      '✓ 2FA ACTIVÉE',
+  tfa_success_off:     '✓ 2FA DÉSACTIVÉE',
+  tfa_prompt_title:    'AUTHENTIFICATION REQUISE',
+  tfa_prompt_desc:     'Entrez le code à 6 chiffres de votre application.',
+  tfa_authenticate:    'VÉRIFIER LE CODE',
+  tfa_back:            '← RETOUR CONNEXION',
+  tfa_loading:         'VÉRIFICATION...',
+  tfa_error:           'Code invalide. Réessayez.',
 };
 
 const LOCALES: Record<Locale, Translations> = { en, tr, fr };

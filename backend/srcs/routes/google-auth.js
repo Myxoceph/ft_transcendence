@@ -78,6 +78,6 @@ export default async function googleAuthRoutes(fastify) {
 			expiresIn: '1h',
 		});
 
-		reply.redirect(`http://localhost:3000?token=${token}`);
+		reply.redirect(`${process.env.FRONTEND_URL ?? 'https://localhost:8080'}?token=${token}`);
 	});
 }

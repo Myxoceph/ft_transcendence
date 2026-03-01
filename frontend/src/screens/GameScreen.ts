@@ -4,6 +4,7 @@ import { Scoreboard } from '../components/Scoreboard.js';
 import { Modal } from '../components/Modal.js';
 import { Button } from '../components/Button.js';
 import { getToken } from '../utils/api.js';
+import { ChatService } from '../utils/ChatService.js';
 
 export class GameScreen {
   private router: Router;
@@ -91,6 +92,10 @@ export class GameScreen {
     this.scoreboard?.destroy();
     this.canvas = null;
     this.element.remove();
+    // Online oyun bittikten sonra chat bağlantısını geri aç.
+    if (state.get('gameMode') === 'online') {
+      ChatService.connect();
+    }
   }
 
   private dispatchGameStart(): void {
@@ -98,6 +103,10 @@ export class GameScreen {
     const score = state.get('score');
 
     if (mode === 'online') {
+      // ChatService'i kasıtlı olarak kes; oyun için ayrı WS açılacak.
+      // Aksi hâlde ChatService reconnect ederek oyun socket'ini kapatır.
+      ChatService.disconnect();
+
       const playerName = state.get('authUser')?.username ?? 'Player';
       const token      = getToken() ?? '';
       window.dispatchEvent(new CustomEvent('pong:start', {

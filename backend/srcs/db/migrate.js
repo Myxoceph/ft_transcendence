@@ -1,8 +1,10 @@
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { db } from './index.js';
 
-const migrationsDir = './srcs/db/migrations';
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const migrationsDir = path.join(__dirname, 'migrations');
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS migrations (

@@ -1,4 +1,3 @@
-<<<<<<< Updated upstream
 import {
 	getUserById,
 	updateUsername,
@@ -9,9 +8,6 @@ import {
 	updateUserPassword,
 } from '../db/users.js';
 import bcrypt from 'bcryptjs';
-=======
-import { getUserById, updateUsername, getUserByUsername, updateUserAvatar, updateUserLanguage } from '../db/users.js';
->>>>>>> Stashed changes
 import { writeFile } from 'fs/promises';
 import { existsSync } from 'fs';
 import path from 'path';
