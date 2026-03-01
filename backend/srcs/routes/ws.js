@@ -100,6 +100,10 @@ export default async function wsRoutes(fastify) {
 						handleInput(userId, data.vertical);
 						break;
 
+					case 'player_ready':
+						handlePlayerReady(userId);
+						break;
+
 					case 'ping':
 						socket.send(JSON.stringify({ type: 'pong', timestamp: data.timestamp }));
 						break;
@@ -262,6 +266,14 @@ function handleInput(userId, vertical) {
 	if (!player) return;
 	if (typeof vertical !== 'number') return;
 	player.updateInput(vertical);
+}
+
+function handlePlayerReady(userId) {
+	const player = pongPlayers.get(userId);
+	if (!player || !player.roomID) return;
+	const room = gameRooms.get(player.roomID);
+	if (!room) return;
+	room.setPlayerReady(player.playerN);
 }
 
 function createMatch(player1, player2) {

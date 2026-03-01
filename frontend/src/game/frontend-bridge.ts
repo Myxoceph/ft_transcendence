@@ -391,6 +391,13 @@ function initOnlineGame(playerName: string, token: string): void {
 	const ws = new WebSocket(`wss://${window.location.hostname}:4000/ws?token=${token}`);
 	let inputTick: ReturnType<typeof setInterval> | null = null;
 
+	const onPlayerReady = () => {
+		if (ws.readyState === WebSocket.OPEN) {
+			ws.send(JSON.stringify({ type: 'player_ready' }));
+		}
+	};
+	window.addEventListener('pong:online:playerReady', onPlayerReady);
+
 	ws.onopen = () => {
 		ws.send(JSON.stringify({ type: 'find_match' }));
 
@@ -416,6 +423,10 @@ function initOnlineGame(playerName: string, token: string): void {
 					window.dispatchEvent(new CustomEvent('pong:online:matchFound', {
 						detail: { playerNumber: myPlayerNumber, opponentName }
 					}));
+					break;
+
+				case 'both_ready':
+					window.dispatchEvent(new CustomEvent('pong:online:bothReady'));
 					break;
 
 				case 'game_state':
@@ -462,6 +473,7 @@ function initOnlineGame(playerName: string, token: string): void {
 		if (inputTick) { clearInterval(inputTick); inputTick = null; }
 		window.removeEventListener('keydown', onKD);
 		window.removeEventListener('keyup',   onKU);
+		window.removeEventListener('pong:online:playerReady', onPlayerReady);
 		if (ws.readyState !== WebSocket.CLOSED && ws.readyState !== WebSocket.CLOSING) ws.close();
 	}
 

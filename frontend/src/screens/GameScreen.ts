@@ -22,6 +22,7 @@ export class GameScreen {
   private onlineMatchFoundHandler: ((e: Event) => void) | null = null;
   private onlineOpponentLeftHandler: ((e: Event) => void) | null = null;
   private onlineErrorHandler: ((e: Event) => void) | null = null;
+  private onlineBothReadyHandler: ((e: Event) => void) | null = null;
   private unsubPause: (() => void) | null = null;
   private startOverlay: HTMLDivElement | null = null;
   private spaceStartHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -206,9 +207,47 @@ export class GameScreen {
         state.merge('score', { player1Name: opponentName.toUpperCase(), player2Name: myName });
       }
       if (this.matchmakingOverlay) {
-        const label = this.matchmakingOverlay.querySelector('.mm-status');
-        if (label) label.textContent = `VS ${opponentName.toUpperCase()}`;
-        setTimeout(() => this.matchmakingOverlay?.classList.add('hidden'), 1500);
+        this.matchmakingOverlay.innerHTML = '';
+        this.matchmakingOverlay.classList.remove('hidden');
+
+        const vs = document.createElement('div');
+        vs.className = 'font-pixel text-lg text-purple-300 tracking-widest mb-2';
+        vs.textContent = `VS ${opponentName.toUpperCase()}`;
+        this.matchmakingOverlay.appendChild(vs);
+
+        const ready = document.createElement('div');
+        ready.className = 'font-pixel text-2xl text-purple-200 tracking-widest mb-4 neon-glow-text animate-pulse';
+        ready.textContent = 'READY?';
+        this.matchmakingOverlay.appendChild(ready);
+
+        const hint = document.createElement('div');
+        hint.className = 'font-pixel text-sm text-purple-500 tracking-widest';
+        hint.textContent = 'PRESS SPACE TO START';
+        this.matchmakingOverlay.appendChild(hint);
+
+        this.spaceStartHandler = (ev: KeyboardEvent) => {
+          if (ev.code === 'Space') {
+            ev.preventDefault();
+            if (this.spaceStartHandler) {
+              window.removeEventListener('keydown', this.spaceStartHandler);
+              this.spaceStartHandler = null;
+            }
+            // Tell the server this player is ready
+            window.dispatchEvent(new CustomEvent('pong:online:playerReady'));
+            // Update overlay to waiting state
+            if (this.matchmakingOverlay) {
+              this.matchmakingOverlay.innerHTML = '';
+              const spinner = document.createElement('div');
+              spinner.className = 'w-12 h-12 border-4 border-purple-700 border-t-purple-300 rounded-full animate-spin mb-6';
+              this.matchmakingOverlay.appendChild(spinner);
+              const waiting = document.createElement('div');
+              waiting.className = 'font-pixel text-lg text-purple-300 tracking-widest';
+              waiting.textContent = 'WAITING FOR OPPONENT...';
+              this.matchmakingOverlay.appendChild(waiting);
+            }
+          }
+        };
+        window.addEventListener('keydown', this.spaceStartHandler);
       }
     };
     window.addEventListener('pong:online:matchFound', this.onlineMatchFoundHandler);
@@ -224,6 +263,11 @@ export class GameScreen {
     };
     window.addEventListener('pong:online:error', this.onlineErrorHandler);
 
+    this.onlineBothReadyHandler = () => {
+      this.matchmakingOverlay?.classList.add('hidden');
+    };
+    window.addEventListener('pong:online:bothReady', this.onlineBothReadyHandler);
+
     this.unsubPause = state.on('isPaused', (paused) => {
       paused ? this.showPause() : this.hidePause();
     });
@@ -237,6 +281,7 @@ export class GameScreen {
     if (this.onlineMatchFoundHandler) window.removeEventListener('pong:online:matchFound', this.onlineMatchFoundHandler);
     if (this.onlineOpponentLeftHandler) window.removeEventListener('pong:online:opponentLeft', this.onlineOpponentLeftHandler);
     if (this.onlineErrorHandler) window.removeEventListener('pong:online:error', this.onlineErrorHandler);
+    if (this.onlineBothReadyHandler) window.removeEventListener('pong:online:bothReady', this.onlineBothReadyHandler);
     this.unsubPause?.();
     if (this.spaceStartHandler) window.removeEventListener('keydown', this.spaceStartHandler);
   }
@@ -418,6 +463,10 @@ export class GameScreen {
           if (state.get('gameMode') === 'local') {
             this.showStartOverlay();
           } else {
+            // Re-inject matchmaking overlay (it was removed on game over)
+            this.matchmakingOverlay = this.buildMatchmakingOverlay();
+            const container = this.element.querySelector('#game-container');
+            if (container) container.appendChild(this.matchmakingOverlay);
             this.dispatchGameStart();
           }
         },
