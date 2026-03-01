@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node srcs/server.js",
     "dev": "nodemon srcs/server.js",
     "lint": "eslint srcs/**/*.js",
     "lint:fix": "eslint srcs/**/*.js --fix",

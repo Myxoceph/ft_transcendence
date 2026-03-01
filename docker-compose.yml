@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: transcendence_app
+    env_file:
+      - .env
+    volumes:
+      - ./backend/srcs/db:/app/backend/srcs/db
+      - ./backend/uploads:/app/backend/uploads
+    networks:
+      - transcendence_net
+    restart: always
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4000"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    container_name: transcendence_nginx
+    ports:
+      - "443:443"
+    depends_on:
+      web:
+        condition: service_healthy
+    networks:
+      - transcendence_net
+    restart: always
+
+networks:
+  transcendence_net:
+    driver: bridge
+    name: transcendence_network
