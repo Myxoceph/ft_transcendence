@@ -10,4 +10,12 @@ up:
 down:
 	$(COMPOSE) down
 
-.PHONY: all up down
+clean: down
+	docker system prune -f
+
+fclean: clean
+	docker system prune -a --volumes -f
+
+re: fclean all
+
+.PHONY: all up down clean fclean re
