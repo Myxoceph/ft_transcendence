@@ -11,7 +11,7 @@ import {
 } from '../utils/api.js';
 
 import { ChatService, ChatMessage, TypingEvent } from '../utils/ChatService.js';
-import type { FriendEvent } from '../utils/ChatService.js';
+import type { FriendEvent, GameInviteEvent } from '../utils/ChatService.js';
 import type { Conversation, UserSummary, Friend, FriendRequest, FriendStatus, MatchHistoryEntry } from '../utils/api.js';
 import { i18n } from '../core/i18n.js';
 
@@ -428,7 +428,28 @@ export class ChatScreen {
     sendBtn.textContent = i18n.t('chat_send');
     sendBtn.addEventListener('click', () => this.sendMessage());
 
-    bar.append(input, sendBtn);
+    const inviteBtn = document.createElement('button');
+    inviteBtn.className = [
+      'flex-shrink-0 px-3 py-2 font-pixel text-[8px]',
+      'bg-transparent border border-purple-800',
+      'text-purple-500 hover:text-purple-300 hover:border-purple-500',
+      'rounded transition-all duration-150 focus:outline-none',
+    ].join(' ');
+    inviteBtn.title = 'Invite to play Pong';
+    inviteBtn.textContent = '🎮';
+    inviteBtn.addEventListener('click', () => {
+      ChatService.sendGameInvite(conv.user_id);
+      inviteBtn.disabled = true;
+      inviteBtn.textContent = '✓';
+      inviteBtn.className = inviteBtn.className.replace('border-purple-800', 'border-green-700').replace('text-purple-500', 'text-green-500');
+      setTimeout(() => {
+        inviteBtn.disabled = false;
+        inviteBtn.textContent = '🎮';
+        inviteBtn.className = inviteBtn.className.replace('border-green-700', 'border-purple-800').replace('text-green-500', 'text-purple-500');
+      }, 5000);
+    });
+
+    bar.append(input, inviteBtn, sendBtn);
     input.focus();
     return bar;
   }

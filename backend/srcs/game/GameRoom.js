@@ -81,6 +81,7 @@ export class GameRoom {
 			roomId: this.id,
 			playerNumber: 1,
 			opponentName: this.player2.name,
+			opponentId: Number(this.player2.id),
 		});
 
 		this.player2.send({
@@ -88,6 +89,7 @@ export class GameRoom {
 			roomId: this.id,
 			playerNumber: 2,
 			opponentName: this.player1.name,
+			opponentId: Number(this.player1.id),
 		});
 	}
 
