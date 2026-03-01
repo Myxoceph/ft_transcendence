@@ -228,7 +228,7 @@ function initGame(player1Name: string, player2Name: string, settings?: Record<st
 		const reflected = CollisionDetection.reflect(ballVel.linear, event.normal);
 		ballVel.linear.copyFrom(reflected);
 		const speed = ballVel.linear.length();
-		ballVel.linear.normalize().scaleInPlace(speed * 1.01);
+		ballVel.linear.normalize().scaleInPlace(speed * 1.05);
 	});
 
 	// ── Top sıfırlama ─────────────────────────────────────────────
