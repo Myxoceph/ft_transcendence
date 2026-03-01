@@ -74,10 +74,20 @@ export default async function googleAuthRoutes(fastify) {
 			user = { id: result.lastInsertRowid, email };
 		}
 
+		if (user.two_fa_enabled) {
+			const tempToken = jwt.sign(
+				{ id: user.id, email: user.email, twoFAPending: true },
+				process.env.JWT_SECRET,
+				{ expiresIn: '5m' }
+			);
+			reply.redirect(`https://localhost:3000?requires2FA=true&tempToken=${tempToken}`);
+			return;
+		}
+
 		const token = jwt.sign({ id: user.id, email: user.email }, process.env.JWT_SECRET, {
 			expiresIn: '1h',
 		});
 
-		reply.redirect(`http://localhost:3000?token=${token}`);
+		reply.redirect(`${process.env.FRONTEND_URL ?? 'https://localhost:8080'}?token=${token}`);
 	});
 }

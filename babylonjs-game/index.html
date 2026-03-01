@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>ft_transcendence - Game Engine</title>
+	<style>
+		* {
+		margin		: 0;
+		padding		: 0;
+		box-sizing	: border-box;
+		}
+	
+		body
+		{
+			width		: 100%;
+			height		: 100vh;
+			overflow	: hidden;
+			background	: #0a0a0f;
+			font-family	: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+		}
+		
+		#gameCanvas
+		{
+			width		: 100%;
+			height		: 100%;
+			display		: block;
+			touch-action: none ;
+		}
+		
+		#info
+		{
+			position		: absolute;
+			top				: 20px;
+			left			: 20px;
+			color			: #fff;
+			background		: rgba(0, 0, 0, 0.7);
+			padding			: 15px;
+			border-radius	: 10px;
+			font-size		: 10px;
+			z-index			: 100;
+		}
+	</style>
+</head>
+<body>
+
+<canvas id	="gameCanvas"></canvas>
+
+<div id="info">
+	<h2>🎮 Game Engine - Development Mode</h2>
+	<p>Press F12 to open DevTools</p>
+</div>
+
+<script type="importmap">
+	{
+		"imports":
+		{
+			"@babylonjs/havok"		: "https://esm.sh/@babylonjs/havok@1.3.8",
+
+			"@babylonjs/gui"		: "https://esm.sh/@babylonjs/gui@7.54.3" ,
+			"@babylonjs/gui/"		: "https://esm.sh/@babylonjs/gui@7.54.3/",
+
+			"@babylonjs/core"		: "https://esm.sh/@babylonjs/core@7.31.0" ,
+			"@babylonjs/core/"		: "https://esm.sh/@babylonjs/core@7.31.0/",
+
+			"@babylonjs/loaders"	: "https://esm.sh/@babylonjs/loaders@7.31.0" ,
+			"@babylonjs/loaders/"	: "https://esm.sh/@babylonjs/loaders@7.31.0/"
+		}
+	}
+</script>
+<script type="module" src="/dist/dev.js"></script>
+</body>
+</html>

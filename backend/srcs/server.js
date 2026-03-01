@@ -1,8 +1,12 @@
 import Fastify from 'fastify';
 import 'dotenv/config';
+import { readFileSync } from 'fs';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import websocket from '@fastify/websocket';
+import staticFiles from '@fastify/static';
 import { authGuard } from './plugins/auth.js';
 import './db/migrate.js';
 import wsRoutes from './routes/ws.js';
@@ -15,8 +19,17 @@ import avatarsRoutes from './routes/avatars.js';
 import messagesRoutes from './routes/messages.js';
 import tournamentsRoutes from './routes/tournaments.js';
 import friendsRoutes from './routes/friends.js';
+import twoFARoutes from './routes/2fa.js';
 
-const fastify = Fastify({ logger: true });
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+const fastify = Fastify({
+	logger: true,
+	https: {
+		key:  readFileSync(join(__dirname, '../certs/key.pem')),
+		cert: readFileSync(join(__dirname, '../certs/cert.pem')),
+	},
+});
 
 await fastify.register(cors, {
 	origin: (origin, cb) => {
@@ -24,7 +37,8 @@ await fastify.register(cors, {
 			return cb(null, true);
 		}
 
-		if (origin.includes(':3000') || origin.includes('localhost')) {
+		const allowed = (process.env.FRONTEND_URL ?? 'https://localhost:4000');
+		if (origin === allowed || origin.includes('localhost')) {
 			return cb(null, true);
 		}
 
@@ -53,5 +67,16 @@ await fastify.register(avatarsRoutes);
 await fastify.register(tournamentsRoutes);
 await fastify.register(friendsRoutes);
 await fastify.register(messagesRoutes);
+await fastify.register(twoFARoutes);
+
+await fastify.register(staticFiles, {
+	root: join(__dirname, '../../frontend/public'),
+	prefix: '/',
+	wildcard: false,
+});
+
+fastify.setNotFoundHandler((_request, reply) => {
+	reply.sendFile('index.html');
+});
 
 await fastify.listen({ port: 4000, host: '0.0.0.0' });

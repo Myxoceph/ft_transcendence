@@ -6,6 +6,7 @@ import {
 	getUserByEmail,
 	updateUserEmail,
 	updateUserPassword,
+	updateUserLanguage,
 } from '../db/users.js';
 import bcrypt from 'bcryptjs';
 import { writeFile } from 'fs/promises';
@@ -52,6 +53,8 @@ export default async function meRoutes(fastify) {
 				username: user.username,
 				avatar_url: user.avatar_url,
 				status: user.status,
+				language: user.language ?? 'en',
+				two_fa_enabled: !!user.two_fa_enabled,
 				created_at: user.created_at,
 			};
 		}
@@ -97,8 +100,30 @@ export default async function meRoutes(fastify) {
 				username: user.username,
 				avatar_url: user.avatar_url,
 				status: user.status,
+				language: user.language ?? 'en',
 				created_at: user.created_at,
 			};
+		}
+	);
+
+	fastify.patch(
+		'/me/language',
+		{
+			preHandler: fastify.authGuard,
+			schema: {
+				body: {
+					type: 'object',
+					required: ['language'],
+					additionalProperties: false,
+					properties: {
+						language: { type: 'string', enum: ['en', 'tr', 'fr'] },
+					},
+				},
+			},
+		},
+		async (request, reply) => {
+			updateUserLanguage(request.user.id, request.body.language);
+			return { ok: true };
 		}
 	);
 
@@ -152,6 +177,7 @@ export default async function meRoutes(fastify) {
 				username: updatedUser.username,
 				avatar_url: updatedUser.avatar_url,
 				status: updatedUser.status,
+				language: updatedUser.language ?? 'en',
 				created_at: updatedUser.created_at,
 			};
 		}

@@ -1,9 +1,16 @@
+import { randomUUID } from 'crypto';
 import jwt from 'jsonwebtoken';
 import { createMessage } from '../db/messages.js';
 import { getUserById, updateUserStatus } from '../db/users.js';
 import { getOnlineFriends } from '../db/friends.js';
+import { Player } from '../game/Player.js';
+import { GameRoom } from '../game/GameRoom.js';
 
 const connectedUsers = new Map();
+
+const waitingPlayers = [];
+const gameRooms      = new Map();
+const pongPlayers    = new Map();
 
 export default async function wsRoutes(fastify) {
 	fastify.decorate('websocketClients', connectedUsers);
@@ -33,19 +40,32 @@ export default async function wsRoutes(fastify) {
 
 		connectedUsers.set(userId, socket);
 
+		const userInfo  = getUserById(userId);
+		const pongPlayer = new Player(String(userId), socket, userInfo?.username || `Player_${userId}`);
+		pongPlayers.set(userId, pongPlayer);
+
 		updateUserStatus(userId, 'online');
 
 		const onlineFriends = getOnlineFriends(userId);
 		onlineFriends.forEach((friend) => {
+			// Arkadaşa "bu kullanıcı online" bildir
 			const friendSocket = connectedUsers.get(friend.id);
 			if (friendSocket && friendSocket.readyState === 1) {
 				friendSocket.send(
 					JSON.stringify({
-						type: 'friend_online',
+						type: 'friend:online',
 						user_id: userId,
 					})
 				);
 			}
+			try {
+				socket.send(
+					JSON.stringify({
+						type: 'friend:online',
+						user_id: friend.id,
+					})
+				);
+			} catch (_) {}
 		});
 
 		try {
@@ -67,6 +87,23 @@ export default async function wsRoutes(fastify) {
 					case 'direct_message':
 						handleDirectMessage(socket, userId, data);
 						break;
+
+					case 'typing':
+						handleTyping(userId, data);
+						break;
+
+					case 'find_match':
+						handleFindMatch(userId);
+						break;
+
+					case 'input':
+						handleInput(userId, data.vertical);
+						break;
+
+					case 'ping':
+						socket.send(JSON.stringify({ type: 'pong', timestamp: data.timestamp }));
+						break;
+
 					default:
 						socket.send(JSON.stringify({ error: 'Unknown message type' }));
 				}
@@ -136,6 +173,28 @@ export default async function wsRoutes(fastify) {
 		socket.on('close', () => {
 			connectedUsers.delete(userId);
 
+		
+			const player = pongPlayers.get(userId);
+			pongPlayers.delete(userId);
+
+			if (player) {
+			
+				const idx = waitingPlayers.indexOf(player);
+				if (idx !== -1) waitingPlayers.splice(idx, 1);
+
+			
+				if (player.roomID) {
+					const room = gameRooms.get(player.roomID);
+					if (room) {
+						room.removePlayer(player.id);
+						if (room.isEmpty()) {
+							room.dispose();
+							gameRooms.delete(player.roomID);
+						}
+					}
+				}
+			}
+
 			updateUserStatus(userId, 'offline');
 
 			const onlineFriends = getOnlineFriends(userId);
@@ -144,7 +203,7 @@ export default async function wsRoutes(fastify) {
 				if (friendSocket && friendSocket.readyState === 1) {
 					friendSocket.send(
 						JSON.stringify({
-							type: 'friend_offline',
+							type: 'friend:offline',
 							user_id: userId,
 						})
 					);
@@ -158,4 +217,81 @@ export default async function wsRoutes(fastify) {
 			console.error(`WebSocket error for user ${userId}:`, err);
 		});
 	});
+}
+
+function handleTyping(senderId, data) {
+	const { recipientId, isTyping } = data;
+	if (!recipientId) return;
+
+	const recipientSocket = connectedUsers.get(recipientId);
+	if (recipientSocket && recipientSocket.readyState === 1) {
+		recipientSocket.send(JSON.stringify({
+			type: 'typing',
+			user_id: senderId,
+			is_typing: isTyping,
+		}));
+	}
+}
+
+function handleFindMatch(userId) {
+	const player = pongPlayers.get(userId);
+	if (!player) return;
+
+	if (player.roomID) {
+		player.send({ type: 'error', message: 'Already in a game' });
+		return;
+	}
+
+	const alreadyWaiting = waitingPlayers.some((p) => p.id === player.id);
+	if (alreadyWaiting) {
+		player.send({ type: 'error', message: 'Already in matchmaking queue' });
+		return;
+	}
+
+	if (waitingPlayers.length > 0) {
+		const opponent = waitingPlayers.shift();
+		createMatch(player, opponent);
+	} else {
+		waitingPlayers.push(player);
+		console.log(`Player ${player.name} added to waiting list (${waitingPlayers.length} waiting)`);
+	}
+}
+
+function handleInput(userId, vertical) {
+	const player = pongPlayers.get(userId);
+	if (!player) return;
+	if (typeof vertical !== 'number') return;
+	player.updateInput(vertical);
+}
+
+function createMatch(player1, player2) {
+	const roomID = randomUUID();
+	const room   = new GameRoom(roomID);
+
+	room.onGameComplete = (id) => cleanupRoom(id);
+
+	room.addPlayer(player1);
+	room.addPlayer(player2);
+
+	gameRooms.set(roomID, room);
+
+	console.log(`Match created: ${player1.name} vs ${player2.name} (Room: ${roomID})`);
+}
+
+function cleanupRoom(roomId) {
+	const room = gameRooms.get(roomId);
+	if (!room) return;
+
+	for (const player of [room.player1, room.player2]) {
+		if (player) {
+			player.roomID  = null;
+			player.playerN = null;
+			player.reset();
+		}
+	}
+
+	room.dispose();
+	gameRooms.delete(roomId);
+
+	console.log(`Room ${roomId} cleaned up`);
 }

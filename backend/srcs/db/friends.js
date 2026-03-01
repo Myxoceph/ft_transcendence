@@ -2,7 +2,7 @@ import { db } from './index.js';
 
 export function sendFriendRequest(userId, friendId) {
 	const stmt = db.prepare(`
-		INSERT INTO friendships (user_id, friend_id, status)
+		INSERT INTO friendships (requester_id, addressee_id, status)
 		VALUES (?, ?, 'pending')
 	`);
 	return stmt.run(userId, friendId);
@@ -12,7 +12,7 @@ export function acceptFriendRequest(userId, friendId) {
 	const stmt = db.prepare(`
 		UPDATE friendships
 		SET status = 'accepted', updated_at = CURRENT_TIMESTAMP
-		WHERE user_id = ? AND friend_id = ?
+		WHERE requester_id = ? AND addressee_id = ?
 	`);
 	return stmt.run(friendId, userId);
 }
@@ -20,7 +20,7 @@ export function acceptFriendRequest(userId, friendId) {
 export function rejectFriendRequest(userId, friendId) {
 	const stmt = db.prepare(`
 		DELETE FROM friendships
-		WHERE user_id = ? AND friend_id = ?
+		WHERE requester_id = ? AND addressee_id = ?
 	`);
 	return stmt.run(friendId, userId);
 }
@@ -28,8 +28,8 @@ export function rejectFriendRequest(userId, friendId) {
 export function removeFriend(userId, friendId) {
 	const stmt = db.prepare(`
 		DELETE FROM friendships
-		WHERE (user_id = ? AND friend_id = ?)
-		   OR (user_id = ? AND friend_id = ?)
+		WHERE (requester_id = ? AND addressee_id = ?)
+		   OR (requester_id = ? AND addressee_id = ?)
 	`);
 	return stmt.run(userId, friendId, friendId, userId);
 }
@@ -71,11 +71,11 @@ export function getFriendsList(userId) {
 		FROM friendships f
 		JOIN users u ON (
 			CASE 
-				WHEN f.user_id = ? THEN f.friend_id = u.id
-				ELSE f.user_id = u.id
+				WHEN f.requester_id = ? THEN f.addressee_id = u.id
+				ELSE f.requester_id = u.id
 			END
 		)
-		WHERE (f.user_id = ? OR f.friend_id = ?)
+		WHERE (f.requester_id = ? OR f.addressee_id = ?)
 		  AND f.status = 'accepted'
 		ORDER BY u.username ASC
 	`
@@ -94,8 +94,8 @@ export function getPendingRequests(userId) {
 			u.status,
 			f.created_at as requested_at
 		FROM friendships f
-		JOIN users u ON f.user_id = u.id
-		WHERE f.friend_id = ? AND f.status = 'pending'
+		JOIN users u ON f.requester_id = u.id
+		WHERE f.addressee_id = ? AND f.status = 'pending'
 		ORDER BY f.created_at DESC
 	`
 		)
@@ -113,8 +113,8 @@ export function getSentRequests(userId) {
 			u.status,
 			f.created_at as requested_at
 		FROM friendships f
-		JOIN users u ON f.friend_id = u.id
-		WHERE f.user_id = ? AND f.status = 'pending'
+		JOIN users u ON f.addressee_id = u.id
+		WHERE f.requester_id = ? AND f.status = 'pending'
 		ORDER BY f.created_at DESC
 	`
 		)
@@ -127,14 +127,51 @@ export function checkFriendshipStatus(userId, friendId) {
 			`
 		SELECT status
 		FROM friendships
-		WHERE (user_id = ? AND friend_id = ?)
-		   OR (user_id = ? AND friend_id = ?)
+		WHERE (requester_id = ? AND addressee_id = ?)
+		   OR (requester_id = ? AND addressee_id = ?)
 	`
 		)
 		.get(userId, friendId, friendId, userId);
 	
 	if (!result) return 'none';
 	return result.status;
+}
+
+export function getFriendshipDetails(userId, friendId) {
+	// Check if blocked
+	const blockedByMe = db.prepare(
+		'SELECT 1 FROM blocked_users WHERE user_id = ? AND blocked_user_id = ?'
+	).get(userId, friendId);
+	if (blockedByMe) return { status: 'blocked_by_me' };
+
+	const blockedByThem = db.prepare(
+		'SELECT 1 FROM blocked_users WHERE user_id = ? AND blocked_user_id = ?'
+	).get(friendId, userId);
+	if (blockedByThem) return { status: 'blocked_by_them' };
+
+	const row = db.prepare(`
+		SELECT requester_id, addressee_id, status
+		FROM friendships
+		WHERE (requester_id = ? AND addressee_id = ?)
+		   OR (requester_id = ? AND addressee_id = ?)
+	`).get(userId, friendId, friendId, userId);
+
+	if (!row) return { status: 'none' };
+	if (row.status === 'accepted') return { status: 'friends' };
+	if (row.status === 'pending') {
+		if (row.requester_id === userId) return { status: 'request_sent' };
+		return { status: 'request_received' };
+	}
+	return { status: 'none' };
+}
+
+export function removeFriendOrRequest(userId, friendId) {
+	const stmt = db.prepare(`
+		DELETE FROM friendships
+		WHERE (requester_id = ? AND addressee_id = ?)
+		   OR (requester_id = ? AND addressee_id = ?)
+	`);
+	return stmt.run(userId, friendId, friendId, userId);
 }
 
 export function getOnlineFriends(userId) {
@@ -149,11 +186,11 @@ export function getOnlineFriends(userId) {
 		FROM friendships f
 		JOIN users u ON (
 			CASE 
-				WHEN f.user_id = ? THEN f.friend_id = u.id
-				ELSE f.user_id = u.id
+				WHEN f.requester_id = ? THEN f.addressee_id = u.id
+				ELSE f.requester_id = u.id
 			END
 		)
-		WHERE (f.user_id = ? OR f.friend_id = ?)
+		WHERE (f.requester_id = ? OR f.addressee_id = ?)
 		  AND f.status = 'accepted'
 		  AND u.status = 'online'
 		ORDER BY u.username ASC
