@@ -206,6 +206,12 @@ export default async function meRoutes(fastify) {
 			const userId = request.user.id;
 			const { email } = request.body;
 
+			const currentUser = getUserById(userId);
+			if (!currentUser.password_hash) {
+				reply.code(400);
+				return { error: 'Cannot change email for OAuth accounts' };
+			}
+
 			const existing = getUserByEmail(email);
 			if (existing && existing.id !== userId) {
 				reply.code(409);
@@ -222,6 +228,8 @@ export default async function meRoutes(fastify) {
 				username: user.username,
 				avatar_url: user.avatar_url,
 				status: user.status,
+				language: user.language ?? 'en',
+				two_fa_enabled: !!user.two_fa_enabled,
 				created_at: user.created_at,
 			};
 		}
