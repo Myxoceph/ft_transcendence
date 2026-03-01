@@ -28,6 +28,8 @@ export class GameScreen {
   private spaceStartHandler: ((e: KeyboardEvent) => void) | null = null;
   private onlineMatchInfoHandler: ((e: Event) => void) | null = null;
   private onlineOpponentId: number | null = null;
+  private onlineRematchRequestedHandler: ((e: Event) => void) | null = null;
+  private onlineInviteRestartHandler: ((e: Event) => void) | null = null;
   private gameHasEnded = false;
   private wasInviteGame = false;
 
@@ -294,6 +296,34 @@ export class GameScreen {
     };
     window.addEventListener('pong:online:bothReady', this.onlineBothReadyHandler);
 
+    this.onlineRematchRequestedHandler = () => {
+      const btnEl = this.element.querySelector('.rematch-request-btn') as HTMLButtonElement | null;
+      if (btnEl && !btnEl.disabled) {
+        btnEl.textContent = 'OPPONENT WANTS REMATCH!';
+        btnEl.classList.add('animate-pulse');
+      }
+    };
+    window.addEventListener('pong:online:rematchRequested', this.onlineRematchRequestedHandler);
+
+    this.onlineInviteRestartHandler = (e: Event) => {
+      const { roomId } = (e as CustomEvent<{ roomId: string }>).detail;
+      this.victoryOverlay?.remove();
+      this.victoryOverlay = null;
+      this.gameHasEnded   = false;
+      this.wasInviteGame  = true;
+      this.onlineOpponentId = null;
+      state.set('inviteRoomId', roomId);
+      const container = this.element.querySelector('#game-container');
+      if (container) {
+        this.matchmakingOverlay?.remove();
+        this.matchmakingOverlay = this.buildMatchmakingOverlay(true);
+        this.matchmakingOverlay.classList.remove('hidden');
+        container.appendChild(this.matchmakingOverlay);
+      }
+      this.dispatchGameStart();
+    };
+    window.addEventListener('pong:online:inviteRestart', this.onlineInviteRestartHandler);
+
     this.unsubPause = state.on('isPaused', (paused) => {
       paused ? this.showPause() : this.hidePause();
     });
@@ -309,6 +339,8 @@ export class GameScreen {
     if (this.onlineOpponentLeftHandler) window.removeEventListener('pong:online:opponentLeft', this.onlineOpponentLeftHandler);
     if (this.onlineErrorHandler) window.removeEventListener('pong:online:error', this.onlineErrorHandler);
     if (this.onlineBothReadyHandler) window.removeEventListener('pong:online:bothReady', this.onlineBothReadyHandler);
+    if (this.onlineRematchRequestedHandler) window.removeEventListener('pong:online:rematchRequested', this.onlineRematchRequestedHandler);
+    if (this.onlineInviteRestartHandler) window.removeEventListener('pong:online:inviteRestart', this.onlineInviteRestartHandler);
     this.unsubPause?.();
     if (this.spaceStartHandler) window.removeEventListener('keydown', this.spaceStartHandler);
   }
@@ -491,7 +523,6 @@ export class GameScreen {
             if (state.get('gameMode') === 'local') {
               this.showStartOverlay();
             } else {
-              // Re-inject matchmaking overlay (it was removed on game over)
               this.matchmakingOverlay = this.buildMatchmakingOverlay();
               const container = this.element.querySelector('#game-container');
               if (container) container.appendChild(this.matchmakingOverlay);
@@ -507,6 +538,24 @@ export class GameScreen {
         const gap = document.createElement('div');
         gap.className = 'h-3';
         overlay.appendChild(gap);
+      } else if (this.onlineOpponentId !== null) {
+        const opponentId = this.onlineOpponentId;
+        const rematchBtn = new Button({
+          text: 'REMATCH',
+          onClick: () => {
+            ChatService.sendPongRematchRequest(opponentId);
+            const btnEl = overlay.querySelector('.rematch-request-btn') as HTMLButtonElement | null;
+            if (btnEl) { btnEl.textContent = 'WAITING FOR OPPONENT...'; btnEl.disabled = true; }
+          },
+          variant: 'primary',
+        });
+        const rematchEl = rematchBtn.render();
+        rematchEl.classList.add('rematch-request-btn');
+        overlay.appendChild(rematchEl);
+
+        const gap = document.createElement('div');
+        gap.className = 'h-3';
+        overlay.appendChild(gap);
       }
 
       const menuBtn = new Button({
@@ -515,7 +564,7 @@ export class GameScreen {
           overlay.remove();
           this.router.navigate('/menu');
         },
-        variant: this.wasInviteGame ? 'primary' : 'secondary',
+        variant: 'secondary',
       });
       overlay.appendChild(menuBtn.render());
     }

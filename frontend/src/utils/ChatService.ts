@@ -38,7 +38,7 @@ export interface GameInviteDeclinedEvent {
   from_username: string;
 }
 
-type ChatEventType = 'connected' | 'disconnected' | 'message' | 'typing' | 'error' | 'friend:online' | 'friend:offline' | 'friend:request' | 'friend:accepted' | 'game_invite' | 'game_invite_start' | 'game_invite_declined' | 'pong_leave';
+type ChatEventType = 'connected' | 'disconnected' | 'message' | 'typing' | 'error' | 'friend:online' | 'friend:offline' | 'friend:request' | 'friend:accepted' | 'game_invite' | 'game_invite_start' | 'game_invite_declined' | 'pong_leave' | 'pong_rematch_request';
 type ChatListener<T = unknown> = (payload: T) => void;
 
 class ChatServiceClass {
@@ -86,6 +86,7 @@ class ChatServiceClass {
         if (data.type === 'game_invite_declined') this.emit('game_invite_declined', data as GameInviteDeclinedEvent);
         if (data.type === 'game_invite_error')    this.emit('error', (data as any).message as string);
         if (data.type === 'pong_leave')             this.emit('pong_leave', data);
+        if (data.type === 'pong_rematch_request')   this.emit('pong_rematch_request', data);
         if (data.error)                     this.emit('error',   data.error as string);
       } catch {}
     };
@@ -140,6 +141,10 @@ class ChatServiceClass {
 
   sendPongLeave(toId: number): void {
     this._send({ type: 'pong_leave', to_id: toId });
+  }
+
+  sendPongRematchRequest(toId: number): void {
+    this._send({ type: 'pong_rematch_request', to_id: toId });
   }
 
   private _send(data: object): void {

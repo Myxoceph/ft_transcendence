@@ -141,7 +141,11 @@ async function boot(): Promise<void> {
       dismissInviteToast();
       state.set('inviteRoomId', data.roomId);
       state.set('gameMode', 'online');
-      router.navigate('/game');
+      if (router.getCurrentPath() === '/game') {
+        window.dispatchEvent(new CustomEvent('pong:online:inviteRestart', { detail: { roomId: data.roomId } }));
+      } else {
+        router.navigate('/game');
+      }
     });
 
     ChatService.on<GameInviteDeclinedEvent>('game_invite_declined', (data) => {
@@ -150,6 +154,10 @@ async function boot(): Promise<void> {
 
     ChatService.on('pong_leave', () => {
       window.dispatchEvent(new CustomEvent('pong:online:opponentLeft'));
+    });
+
+    ChatService.on('pong_rematch_request', () => {
+      window.dispatchEvent(new CustomEvent('pong:online:rematchRequested'));
     });
   }
 
