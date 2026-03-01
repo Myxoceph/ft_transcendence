@@ -218,13 +218,17 @@ function initGame(player1Name: string, player2Name: string, settings?: Record<st
 	));
 
 	collisionSystem.registerCollisionCallback(ballEntity.id, (event: CollisionEvent) => {
-		const ball        = event.entityA.id === ballEntity.id ? event.entityA : event.entityB;
-		const ballVel     = ball.getComponent<VelocityComponent>('Velocity');
+		const ballVel = ballEntity.getComponent<VelocityComponent>('Velocity');
 		if (!ballVel) return;
-		const reflected   = CollisionDetection.reflect(ballVel.linear, event.normal);
+
+		const isBallA = event.entityA.id === ballEntity.id;
+		const dot     = Vector3.Dot(ballVel.linear, event.normal);
+		if (isBallA ? dot <= 0 : dot >= 0) return;
+
+		const reflected = CollisionDetection.reflect(ballVel.linear, event.normal);
 		ballVel.linear.copyFrom(reflected);
-		const speed       = ballVel.linear.length();
-		ballVel.linear.normalize().scaleInPlace(speed * 1.01);
+		const speed = ballVel.linear.length();
+		ballVel.linear.normalize().scaleInPlace(speed * 1.05);
 	});
 
 	// ── Top sıfırlama ─────────────────────────────────────────────
@@ -251,11 +255,10 @@ function initGame(player1Name: string, player2Name: string, settings?: Record<st
 
 		world.update(deltaTime);
 
-		// Paddle sınır kontrolü
 		for (const entity of [paddle1Entity, paddle2Entity]) {
 			const t = entity.getComponent<TransformComponent>('Transform');
 			if (t) {
-				const half = ARENA_HEIGHT / 2 - 1.5;
+				const half = ARENA_HEIGHT / 2 - 0.25 - 1.5; // 4.25
 				if (t.position.z < -half) t.position.z = -half;
 				if (t.position.z > +half) t.position.z = +half;
 			}

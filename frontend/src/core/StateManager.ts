@@ -8,7 +8,7 @@ export interface PlayerInfo {
 export interface TournamentMatch {
   id: string;
   round: number;
-  player1: string | null; // null mean bye
+  player1: string | null;
   player2: string | null;
   winner: string | null;
   played: boolean;

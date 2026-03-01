@@ -33,17 +33,17 @@ export class SceneManager
 	{
 		this.camera = new ArcRotateCamera(
 			'camera',
-			Math.PI / 2,
+			-Math.PI / 2,
 			Math.PI / 3,
-			10,
+			18,
 			target,
 			this.scene
 		);
 
 		this.camera.attachControl(true);
 
-		this.camera.lowerRadiusLimit = 5;
-		this.camera.upperRadiusLimit = 20;
+		this.camera.lowerRadiusLimit = 12;
+		this.camera.upperRadiusLimit = 40;
 
 		this.camera.inputs.attached.keyboard.detachControl();
 		

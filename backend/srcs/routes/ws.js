@@ -49,7 +49,6 @@ export default async function wsRoutes(fastify) {
 
 		const onlineFriends = getOnlineFriends(userId);
 		onlineFriends.forEach((friend) => {
-			// Arkadaşa "bu kullanıcı online" bildir
 			const friendSocket = connectedUsers.get(friend.id);
 			if (friendSocket && friendSocket.readyState === 1) {
 				friendSocket.send(
