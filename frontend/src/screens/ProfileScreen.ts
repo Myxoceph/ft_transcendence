@@ -1,7 +1,8 @@
 import { Router } from '../core/Router.js';
 import { state } from '../core/StateManager.js';
-import { apiGetMe, apiUpdateUsername, apiUploadAvatar, BASE_URL } from '../utils/api.js';
+import { apiGetMe, apiUpdateUsername, apiUploadAvatar, BASE_URL, api2FASetup, api2FAVerify, api2FADisable } from '../utils/api.js';
 import type { AuthUser } from '../utils/api.js';
+import { Button } from '../components/Button.js';
 import { i18n } from '../core/i18n.js';
 
 export type ProfileMode = 'setup' | 'edit';
@@ -66,6 +67,10 @@ export class ProfileScreen {
     card.appendChild(this.buildAvatarSection());
 
     card.appendChild(this.buildUsernameSection());
+
+    if (this.mode === 'edit') {
+      card.appendChild(this.buildTwoFactorSection());
+    }
 
     if (this.mode === 'edit') {
       const backBtn = document.createElement('button');
@@ -288,5 +293,210 @@ export class ProfileScreen {
   private defaultAvatarSvg(): string {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" fill="#1F1135"/><circle cx="48" cy="36" r="18" fill="#4c1d95"/><ellipse cx="48" cy="72" rx="28" ry="16" fill="#4c1d95"/></svg>`;
     return `data:image/svg+xml;base64,${btoa(svg)}`;
+  }
+
+  private buildTwoFactorSection(): HTMLDivElement {
+    const user = state.get('authUser');
+    const isEnabled = !!(user?.two_fa_enabled);
+
+    const section = document.createElement('div');
+    section.className = 'border-4 border-purple-800 bg-[#120820] pixel-corners overflow-hidden';
+
+    const header = document.createElement('div');
+    header.className = [
+      'px-4 py-2 bg-purple-900/40 border-b-2 border-purple-800',
+      'font-pixel text-xs text-purple-500 uppercase tracking-widest',
+    ].join(' ');
+    header.textContent = i18n.t('tfa_section');
+    section.appendChild(header);
+
+    const statusRow = document.createElement('div');
+    statusRow.className = [
+      'flex items-center justify-between px-4 py-3',
+      'border-b border-purple-800/50',
+    ].join(' ');
+
+    const statusLabel = document.createElement('span');
+    statusLabel.className = `font-pixel text-xs tracking-widest ${isEnabled ? 'text-green-400' : 'text-red-400'}`;
+    statusLabel.textContent = i18n.t(isEnabled ? 'tfa_enabled' : 'tfa_disabled');
+    statusRow.appendChild(statusLabel);
+
+    const actionBtn = new Button({
+      text: i18n.t(isEnabled ? 'tfa_disable' : 'tfa_enable'),
+      variant: isEnabled ? 'secondary' : 'primary',
+      onClick: () => {
+        const panel = section.querySelector('.tfa-panel') as HTMLDivElement | null;
+        if (panel) {
+          panel.remove();
+        } else {
+          section.appendChild(
+            isEnabled
+              ? this.buildDisableTFAPanel(section, statusLabel)
+              : this.buildEnableTFAPanel(section, statusLabel)
+          );
+        }
+      },
+    });
+    statusRow.appendChild(actionBtn.render());
+    section.appendChild(statusRow);
+
+    return section;
+  }
+
+  private buildEnableTFAPanel(
+    section: HTMLDivElement,
+    statusLabel: HTMLElement
+  ): HTMLDivElement {
+    const panel = document.createElement('div');
+    panel.className = 'tfa-panel flex flex-col gap-4 px-4 py-4 border-t-2 border-purple-800/50';
+
+    const loadingEl = document.createElement('p');
+    loadingEl.className = 'font-pixel text-xs text-purple-500 text-center animate-pulse';
+    loadingEl.textContent = i18n.t('auth_loading');
+    panel.appendChild(loadingEl);
+
+    api2FASetup().then(({ qrCode }) => {
+      panel.innerHTML = '';
+
+      const title = document.createElement('p');
+      title.className = 'font-pixel text-xs text-purple-300 tracking-widest text-center uppercase';
+      title.textContent = i18n.t('tfa_setup_title');
+      panel.appendChild(title);
+
+      const desc = document.createElement('p');
+      desc.className = 'font-mono text-xs text-purple-500 text-center leading-relaxed';
+      desc.textContent = i18n.t('tfa_setup_desc');
+      panel.appendChild(desc);
+
+      const qrImg = document.createElement('img');
+      qrImg.src = qrCode;
+      qrImg.alt = 'QR Code';
+      qrImg.className = 'w-44 h-44 mx-auto border-4 border-purple-700 bg-white p-1';
+      panel.appendChild(qrImg);
+
+      panel.appendChild(this.buildCodeForm(
+        async (code, errEl, btn) => {
+          await api2FAVerify(code);
+          statusLabel.textContent = i18n.t('tfa_enabled');
+          statusLabel.className = 'font-pixel text-xs tracking-widest text-green-400';
+          const user = state.get('authUser');
+          if (user) state.set('authUser', { ...user, two_fa_enabled: 1 });
+          const success = document.createElement('p');
+          success.className = 'font-pixel text-xs text-green-400 text-center';
+          success.textContent = i18n.t('tfa_success_on');
+          panel.innerHTML = '';
+          panel.appendChild(success);
+          setTimeout(() => panel.remove(), 2000);
+          void [errEl, btn];
+        },
+        i18n.t('tfa_verify')
+      ));
+    }).catch(() => {
+      loadingEl.textContent = 'ERROR \u2014 Could not load QR code.';
+      loadingEl.className = 'font-pixel text-xs text-red-400 text-center';
+    });
+
+    return panel;
+  }
+
+  private buildDisableTFAPanel(
+    section: HTMLDivElement,
+    statusLabel: HTMLElement
+  ): HTMLDivElement {
+    const panel = document.createElement('div');
+    panel.className = 'tfa-panel flex flex-col gap-4 px-4 py-4 border-t-2 border-purple-800/50';
+
+    const desc = document.createElement('p');
+    desc.className = 'font-mono text-xs text-purple-500 text-center';
+    desc.textContent = i18n.t('tfa_prompt_desc');
+    panel.appendChild(desc);
+
+    panel.appendChild(this.buildCodeForm(
+      async (code, errEl, btn) => {
+        await api2FADisable(code);
+        statusLabel.textContent = i18n.t('tfa_disabled');
+        statusLabel.className = 'font-pixel text-xs tracking-widest text-red-400';
+        const user = state.get('authUser');
+        if (user) state.set('authUser', { ...user, two_fa_enabled: 0 });
+        const success = document.createElement('p');
+        success.className = 'font-pixel text-xs text-green-400 text-center';
+        success.textContent = i18n.t('tfa_success_off');
+        panel.innerHTML = '';
+        panel.appendChild(success);
+        void [errEl, btn, section];
+        setTimeout(() => panel.remove(), 2000);
+      },
+      i18n.t('tfa_confirm_disable')
+    ));
+
+    return panel;
+  }
+
+  private buildCodeForm(
+    onSubmit: (code: string, errEl: HTMLParagraphElement, btn: HTMLButtonElement) => Promise<void>,
+    btnText: string
+  ): HTMLDivElement {
+    const wrap = document.createElement('div');
+    wrap.className = 'flex flex-col gap-3';
+
+    const codeInput = document.createElement('input');
+    codeInput.type = 'text';
+    codeInput.inputMode = 'numeric';
+    codeInput.maxLength = 6;
+    codeInput.placeholder = i18n.t('tfa_code_ph');
+    codeInput.autocomplete = 'one-time-code';
+    codeInput.className = [
+      'w-full px-4 py-3 bg-black/70 border-4 border-purple-700',
+      'font-pixel text-xl text-purple-100 text-center tracking-[0.5em]',
+      'placeholder:text-purple-800 focus:outline-none focus:border-purple-400',
+      'transition-all duration-150 caret-purple-400',
+    ].join(' ');
+    codeInput.addEventListener('input', () => {
+      codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 6);
+    });
+    wrap.appendChild(codeInput);
+
+    const errEl = document.createElement('p');
+    errEl.className = 'font-pixel text-[8px] text-red-400 min-h-[1em] text-center';
+    wrap.appendChild(errEl);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = btnText;
+    btn.className = [
+      'w-full py-2 bg-purple-700 border-4 border-purple-400',
+      'font-pixel text-xs text-purple-100 uppercase tracking-widest',
+      'hover:bg-purple-600 hover:border-purple-300',
+      'disabled:opacity-40 disabled:cursor-not-allowed',
+      'transition-all duration-150 cursor-pointer focus:outline-none',
+    ].join(' ');
+
+    btn.addEventListener('click', async () => {
+      const code = codeInput.value.trim();
+      if (code.length !== 6) {
+        errEl.textContent = '> ENTER 6-DIGIT CODE';
+        return;
+      }
+      errEl.textContent = '';
+      btn.disabled = true;
+      btn.textContent = i18n.t('tfa_loading');
+      try {
+        await onSubmit(code, errEl, btn);
+      } catch {
+        errEl.textContent = `> ${i18n.t('tfa_error').toUpperCase()}`;
+        codeInput.value = '';
+        codeInput.focus();
+        btn.disabled = false;
+        btn.textContent = btnText;
+      }
+    });
+
+    codeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') btn.click();
+    });
+
+    wrap.appendChild(btn);
+    setTimeout(() => codeInput.focus(), 50);
+    return wrap;
   }
 }

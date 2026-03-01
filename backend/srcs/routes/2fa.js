@@ -1,9 +1,16 @@
 import jwt from 'jsonwebtoken';
-import { authenticator } from 'otplib';
+import { generateSecret, generateURI, verifySync } from 'otplib';
 import QRCode from 'qrcode';
 import { set2FASecret, enable2FA, disable2FA, get2FASecret, getUserById } from '../db/users.js';
 
-authenticator.options = { window: 1 };
+const authenticator = {
+	generateSecret: () => generateSecret(),
+	keyuri: (label, issuer, secret) => generateURI({ secret, label, issuer }),
+	verify: ({ token, secret }) => {
+		const result = verifySync({ token, secret });
+		return result?.valid === true;
+	},
+};
 
 export default async function twoFARoutes(fastify) {
 	fastify.post(

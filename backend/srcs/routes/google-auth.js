@@ -80,7 +80,7 @@ export default async function googleAuthRoutes(fastify) {
 				process.env.JWT_SECRET,
 				{ expiresIn: '5m' }
 			);
-			reply.redirect(`https://localhost:3000?requires2FA=true&tempToken=${tempToken}`);
+			reply.redirect(`${process.env.FRONTEND_URL ?? 'https://localhost:8080'}?requires2FA=true&tempToken=${tempToken}`);
 			return;
 		}
 

@@ -1,8 +1,11 @@
 import Fastify from 'fastify';
-import 'dotenv/config';
+import { config } from 'dotenv';
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+config({ path: join(__dirname, '../.env') });
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import websocket from '@fastify/websocket';
@@ -20,8 +23,6 @@ import messagesRoutes from './routes/messages.js';
 import tournamentsRoutes from './routes/tournaments.js';
 import friendsRoutes from './routes/friends.js';
 import twoFARoutes from './routes/2fa.js';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const fastify = Fastify({
 	logger: true,
