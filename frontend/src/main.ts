@@ -111,7 +111,7 @@ async function boot(): Promise<void> {
       show(bracketScreen);
     }))
     .register('/settings', () => requireAuth(() => show(settingsScreen)))
-    .register('/chat',     () => requireAuth(() => show(chatScreen)))
+    .register('/friends',  () => requireAuth(() => show(chatScreen)))
     .onNotFound(() => {
       const user = state.get('authUser');
       if (!user) { router.navigate('/auth'); return; }
