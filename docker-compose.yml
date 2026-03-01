@@ -1,16 +1,16 @@
 version: '3.8'
 
 services:
-  backend:
+  web:
     build:
-      context: ./backend
+      context: . 
       dockerfile: Dockerfile
-    container_name: ft_backend
+    container_name: transcendence_app
     env_file:
       - .env
     ports:
       - "3000:3000"
     volumes:
-      - ./backend/srcs/db:/app/srcs/db
-      - ./backend/uploads:/app/uploads
+      - ./backend/srcs/db:/app/backend/srcs/db
+      - ./backend/uploads:/app/backend/uploads
     restart: always
