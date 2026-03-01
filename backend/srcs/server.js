@@ -40,10 +40,21 @@ await fastify.register(cors, {
 			return cb(null, true);
 		}
 
-		const allowed = (process.env.FRONTEND_URL ?? 'https://localhost:4000');
-		if (origin === allowed || origin.includes('localhost')) {
+		const allowed = (process.env.FRONTEND_URL ?? 'https://localhost:8080');
+		if (origin === allowed) return cb(null, true);
+
+		if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
 			return cb(null, true);
 		}
+		try {
+			const url = new URL(origin);
+			const host = url.hostname;
+			const isPrivate =
+				/^10\./.test(host) ||
+				/^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+				/^192\.168\./.test(host);
+			if (isPrivate) return cb(null, true);
+		} catch (_) {}
 
 		return cb(null, false);
 	},

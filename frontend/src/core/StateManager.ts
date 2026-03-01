@@ -54,6 +54,7 @@ export interface AppState {
   isPaused: boolean;
   authUser: AuthUser | null;
   unreadCount: number;
+  inviteRoomId: string | null;
 }
 
 type StateListener<K extends keyof AppState> = (value: AppState[K]) => void;
@@ -96,6 +97,7 @@ export class StateManager {
     isPaused: false,
     authUser: null,
     unreadCount: 0,
+    inviteRoomId: null,
   };
 
   private listeners: Map<keyof AppState, Set<StateListener<any>>> = new Map();

@@ -7,11 +7,13 @@ import { Player } from '../game/Player.js';
 import { GameRoom } from '../game/GameRoom.js';
 import { recordOnlineMatch } from '../db/stats.js';
 
-const connectedUsers = new Map();
+const connectedUsers     = new Map();
 
-const waitingPlayers = [];
-const gameRooms      = new Map();
-const pongPlayers    = new Map();
+const waitingPlayers    = [];
+const gameRooms         = new Map();
+const pongPlayers       = new Map();
+const pendingInviteRooms = new Map();
+const pendingRematches   = new Map();
 
 export default async function wsRoutes(fastify) {
 	fastify.decorate('websocketClients', connectedUsers);
@@ -100,6 +102,34 @@ export default async function wsRoutes(fastify) {
 						handleInput(userId, data.vertical);
 						break;
 
+					case 'player_ready':
+						handlePlayerReady(userId);
+						break;
+
+					case 'game_invite':
+						handleGameInvite(userId, data.to_id);
+						break;
+
+					case 'game_invite_accept':
+						handleGameInviteAccept(userId, data.from_id);
+						break;
+
+					case 'game_invite_decline':
+						handleGameInviteDecline(userId, data.from_id);
+						break;
+
+					case 'join_room':
+						handleJoinRoom(userId, data.roomId);
+						break;
+
+					case 'pong_leave':
+						handlePongLeave(userId, data.to_id);
+						break;
+
+					case 'pong_rematch_request':
+						handleRematchRequest(userId, data.to_id);
+						break;
+
 					case 'ping':
 						socket.send(JSON.stringify({ type: 'pong', timestamp: data.timestamp }));
 						break;
@@ -171,18 +201,23 @@ export default async function wsRoutes(fastify) {
 		}
 
 		socket.on('close', () => {
-			connectedUsers.delete(userId);
+			const isActiveSocket = connectedUsers.get(userId) === socket;
 
-		
+			if (isActiveSocket) {
+				connectedUsers.delete(userId);
+			}
+
 			const player = pongPlayers.get(userId);
-			pongPlayers.delete(userId);
+			const isActivePlayer = player && player.socket === socket;
 
-			if (player) {
-			
+			if (isActivePlayer) {
+				pongPlayers.delete(userId);
+			}
+
+			if (player && isActivePlayer) {
 				const idx = waitingPlayers.indexOf(player);
 				if (idx !== -1) waitingPlayers.splice(idx, 1);
 
-			
 				if (player.roomID) {
 					const room = gameRooms.get(player.roomID);
 					if (room) {
@@ -195,22 +230,29 @@ export default async function wsRoutes(fastify) {
 				}
 			}
 
-			updateUserStatus(userId, 'offline');
+			// Only mark offline and notify friends when truly going offline
+			// (no replacement connection took over)
+			if (isActiveSocket) {
+				pendingRematches.delete(userId);
+				updateUserStatus(userId, 'offline');
 
-			const onlineFriends = getOnlineFriends(userId);
-			onlineFriends.forEach((friend) => {
-				const friendSocket = connectedUsers.get(friend.id);
-				if (friendSocket && friendSocket.readyState === 1) {
-					friendSocket.send(
-						JSON.stringify({
-							type: 'friend:offline',
-							user_id: userId,
-						})
-					);
-				}
-			});
+				const onlineFriends = getOnlineFriends(userId);
+				onlineFriends.forEach((friend) => {
+					const friendSocket = connectedUsers.get(friend.id);
+					if (friendSocket && friendSocket.readyState === 1) {
+						friendSocket.send(
+							JSON.stringify({
+								type: 'friend:offline',
+								user_id: userId,
+							})
+						);
+					}
+				});
 
-			console.log(`User ${userId} disconnected`);
+				console.log(`User ${userId} disconnected`);
+			} else {
+				console.log(`Stale socket closed for user ${userId} (replaced by newer connection)`);
+			}
 		});
 
 		socket.on('error', (err) => {
@@ -262,6 +304,113 @@ function handleInput(userId, vertical) {
 	if (!player) return;
 	if (typeof vertical !== 'number') return;
 	player.updateInput(vertical);
+}
+
+function handlePlayerReady(userId) {
+	const player = pongPlayers.get(userId);
+	if (!player || !player.roomID) return;
+	const room = gameRooms.get(player.roomID);
+	if (!room) return;
+	room.setPlayerReady(player.playerN);
+}
+
+function handlePongLeave(fromId, toId) {
+	const toSocket = connectedUsers.get(toId);
+	if (toSocket && toSocket.readyState === 1) {
+		toSocket.send(JSON.stringify({ type: 'pong_leave', from_id: fromId }));
+	}
+	pendingRematches.delete(fromId);
+	pendingRematches.delete(toId);
+}
+
+function handleRematchRequest(fromId, toId) {
+	const fromSocket = connectedUsers.get(fromId);
+	const toSocket   = connectedUsers.get(toId);
+
+	if (pendingRematches.get(toId) === fromId) {
+		pendingRematches.delete(fromId);
+		pendingRematches.delete(toId);
+
+		const roomId = randomUUID();
+		const room   = new GameRoom(roomId);
+		room.onGameComplete = (id) => cleanupRoom(id);
+		room.onMatchResult  = (result) => {
+			try { recordOnlineMatch(result); } catch (err) { console.error('Failed to record match:', err); }
+		};
+		pendingInviteRooms.set(roomId, room);
+
+		fromSocket?.send(JSON.stringify({ type: 'game_invite_start', roomId }));
+		toSocket?.send(JSON.stringify({ type: 'game_invite_start', roomId }));
+		console.log(`Rematch room created: ${roomId} (${fromId} vs ${toId})`);
+	} else {
+		pendingRematches.set(fromId, toId);
+		toSocket?.send(JSON.stringify({ type: 'pong_rematch_request', from_id: fromId }));
+	}
+}
+
+function handleGameInvite(fromId, toId) {
+	const toSocket   = connectedUsers.get(toId);
+	if (!toSocket || toSocket.readyState !== 1) {
+		const fromSocket = connectedUsers.get(fromId);
+		fromSocket?.send(JSON.stringify({ type: 'game_invite_error', message: 'User is not online' }));
+		return;
+	}
+	const fromPlayer   = pongPlayers.get(fromId);
+	const fromUserInfo = fromPlayer ? null : getUserById(fromId);
+	const fromUsername = fromPlayer?.name ?? fromUserInfo?.username ?? `Player_${fromId}`;
+	toSocket.send(JSON.stringify({
+		type: 'game_invite',
+		from_id: fromId,
+		from_username: fromUsername,
+	}));
+}
+
+function handleGameInviteAccept(acceptorId, inviterId) {
+	const inviterSocket  = connectedUsers.get(inviterId);
+	const acceptorSocket = connectedUsers.get(acceptorId);
+	if (!inviterSocket || inviterSocket.readyState !== 1) {
+		acceptorSocket?.send(JSON.stringify({ type: 'game_invite_error', message: 'Inviter is no longer online' }));
+		return;
+	}
+	const roomId = randomUUID();
+	const room   = new GameRoom(roomId);
+	room.onGameComplete = (id) => cleanupRoom(id);
+	room.onMatchResult  = (result) => {
+		try { recordOnlineMatch(result); } catch (err) { console.error('Failed to record match:', err); }
+	};
+	pendingInviteRooms.set(roomId, room);
+	inviterSocket.send(JSON.stringify({ type: 'game_invite_start', roomId }));
+	acceptorSocket?.send(JSON.stringify({ type: 'game_invite_start', roomId }));
+	console.log(`Invite match created: room ${roomId} (inviter: ${inviterId}, acceptor: ${acceptorId})`);
+}
+
+function handleGameInviteDecline(declinerId, inviterId) {
+	const inviterSocket  = connectedUsers.get(inviterId);
+	const declinerPlayer = pongPlayers.get(declinerId);
+	inviterSocket?.send(JSON.stringify({
+		type: 'game_invite_declined',
+		from_id: declinerId,
+		from_username: declinerPlayer?.name ?? 'Unknown',
+	}));
+}
+
+function handleJoinRoom(userId, roomId) {
+	const player = pongPlayers.get(userId);
+	if (!player) return;
+	if (player.roomID) {
+		player.send({ type: 'error', message: 'Already in a game' });
+		return;
+	}
+	const room = pendingInviteRooms.get(roomId);
+	if (!room) {
+		player.send({ type: 'error', message: 'Invite room not found or expired' });
+		return;
+	}
+	room.addPlayer(player);
+	if (room.isFull()) {
+		pendingInviteRooms.delete(roomId);
+		gameRooms.set(roomId, room);
+	}
 }
 
 function createMatch(player1, player2) {

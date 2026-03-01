@@ -11,6 +11,8 @@ export class GameRoom {
 		this.lastTickTime = Date.now();
 		this.tickInterval = null;
 		this.onGameComplete = null;
+		this.player1Ready   = false;
+		this.player2Ready   = false;
 	}
 
 	addPlayer(player) {
@@ -79,6 +81,7 @@ export class GameRoom {
 			roomId: this.id,
 			playerNumber: 1,
 			opponentName: this.player2.name,
+			opponentId: Number(this.player2.id),
 		});
 
 		this.player2.send({
@@ -86,9 +89,20 @@ export class GameRoom {
 			roomId: this.id,
 			playerNumber: 2,
 			opponentName: this.player1.name,
+			opponentId: Number(this.player1.id),
 		});
+	}
 
-		this._startGameLoop();
+	setPlayerReady(playerN) {
+		if (playerN === 1) this.player1Ready = true;
+		if (playerN === 2) this.player2Ready = true;
+
+		if (this.player1Ready && this.player2Ready) {
+			this.player1?.send({ type: 'both_ready' });
+			this.player2?.send({ type: 'both_ready' });
+			this.lastTickTime = Date.now();
+			this._startGameLoop();
+		}
 	}
 
 	_startGameLoop() {

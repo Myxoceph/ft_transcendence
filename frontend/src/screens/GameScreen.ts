@@ -22,9 +22,16 @@ export class GameScreen {
   private onlineMatchFoundHandler: ((e: Event) => void) | null = null;
   private onlineOpponentLeftHandler: ((e: Event) => void) | null = null;
   private onlineErrorHandler: ((e: Event) => void) | null = null;
+  private onlineBothReadyHandler: ((e: Event) => void) | null = null;
   private unsubPause: (() => void) | null = null;
   private startOverlay: HTMLDivElement | null = null;
   private spaceStartHandler: ((e: KeyboardEvent) => void) | null = null;
+  private onlineMatchInfoHandler: ((e: Event) => void) | null = null;
+  private onlineOpponentId: number | null = null;
+  private onlineRematchRequestedHandler: ((e: Event) => void) | null = null;
+  private onlineInviteRestartHandler: ((e: Event) => void) | null = null;
+  private gameHasEnded = false;
+  private wasInviteGame = false;
 
   constructor(router: Router) {
     this.router = router;
@@ -32,6 +39,10 @@ export class GameScreen {
   }
 
   mount(container: HTMLElement): void {
+    this.onlineOpponentId = null;
+    this.gameHasEnded = false;
+    this.wasInviteGame = !!state.get('inviteRoomId');
+
     this.element.innerHTML = '';
     this.element.className = [
       'relative', 'w-full', 'h-full',
@@ -74,7 +85,9 @@ export class GameScreen {
     gameArea.appendChild(this.pauseOverlay);
 
     if (mode === 'online') {
-      this.matchmakingOverlay = this.buildMatchmakingOverlay();
+      const isInvite = !!state.get('inviteRoomId');
+      this.matchmakingOverlay = this.buildMatchmakingOverlay(isInvite);
+      if (isInvite) this.matchmakingOverlay.classList.remove('hidden');
       gameArea.appendChild(this.matchmakingOverlay);
     }
 
@@ -95,6 +108,10 @@ export class GameScreen {
 
   unmount(): void {
     this.hideStartOverlay();
+    // Notify opponent we left (if game ended and they're still on victory screen)
+    if (this.gameHasEnded && this.onlineOpponentId !== null) {
+      ChatService.sendPongLeave(this.onlineOpponentId);
+    }
     this.detachListeners();
     this.scoreboard?.destroy();
     this.canvas = null;
@@ -158,10 +175,12 @@ export class GameScreen {
     if (mode === 'online') {
       ChatService.disconnect();
 
-      const playerName = state.get('authUser')?.username ?? 'Player';
-      const token      = getToken() ?? '';
+      const playerName  = state.get('authUser')?.username ?? 'Player';
+      const token       = getToken() ?? '';
+      const inviteRoomId = state.get('inviteRoomId') ?? undefined;
+      state.set('inviteRoomId', null);
       window.dispatchEvent(new CustomEvent('pong:start', {
-        detail: { mode: 'online', playerName, token }
+        detail: { mode: 'online', playerName, token, inviteRoomId }
       }));
     } else {
       window.dispatchEvent(new CustomEvent('pong:start', {
@@ -187,10 +206,19 @@ export class GameScreen {
 
     this.pongGameOverHandler = (e: Event) => {
       const { winner } = (e as CustomEvent<{ winner: string }>).detail;
+      this.gameHasEnded = true;
       this.matchmakingOverlay?.remove();
+      // Reconnect chat WS so pong_leave signals can be exchanged on the victory screen
+      ChatService.connect();
       this.showVictoryScreen(winner);
     };
     window.addEventListener('pong:gameOver', this.pongGameOverHandler);
+
+    this.onlineMatchInfoHandler = (e: Event) => {
+      const { opponentId } = (e as CustomEvent<{ opponentId: number | null }>).detail;
+      if (opponentId) this.onlineOpponentId = opponentId;
+    };
+    window.addEventListener('pong:online:matchFound', this.onlineMatchInfoHandler);
 
     this.onlineWaitingHandler = () => {
       if (this.matchmakingOverlay) this.matchmakingOverlay.classList.remove('hidden');
@@ -206,14 +234,53 @@ export class GameScreen {
         state.merge('score', { player1Name: opponentName.toUpperCase(), player2Name: myName });
       }
       if (this.matchmakingOverlay) {
-        const label = this.matchmakingOverlay.querySelector('.mm-status');
-        if (label) label.textContent = `VS ${opponentName.toUpperCase()}`;
-        setTimeout(() => this.matchmakingOverlay?.classList.add('hidden'), 1500);
+        this.matchmakingOverlay.innerHTML = '';
+        this.matchmakingOverlay.classList.remove('hidden');
+
+        const vs = document.createElement('div');
+        vs.className = 'font-pixel text-lg text-purple-300 tracking-widest mb-2';
+        vs.textContent = `VS ${opponentName.toUpperCase()}`;
+        this.matchmakingOverlay.appendChild(vs);
+
+        const ready = document.createElement('div');
+        ready.className = 'font-pixel text-2xl text-purple-200 tracking-widest mb-4 neon-glow-text animate-pulse';
+        ready.textContent = 'READY?';
+        this.matchmakingOverlay.appendChild(ready);
+
+        const hint = document.createElement('div');
+        hint.className = 'font-pixel text-sm text-purple-500 tracking-widest';
+        hint.textContent = 'PRESS SPACE TO START';
+        this.matchmakingOverlay.appendChild(hint);
+
+        this.spaceStartHandler = (ev: KeyboardEvent) => {
+          if (ev.code === 'Space') {
+            ev.preventDefault();
+            if (this.spaceStartHandler) {
+              window.removeEventListener('keydown', this.spaceStartHandler);
+              this.spaceStartHandler = null;
+            }
+            // Tell the server this player is ready
+            window.dispatchEvent(new CustomEvent('pong:online:playerReady'));
+            // Update overlay to waiting state
+            if (this.matchmakingOverlay) {
+              this.matchmakingOverlay.innerHTML = '';
+              const spinner = document.createElement('div');
+              spinner.className = 'w-12 h-12 border-4 border-purple-700 border-t-purple-300 rounded-full animate-spin mb-6';
+              this.matchmakingOverlay.appendChild(spinner);
+              const waiting = document.createElement('div');
+              waiting.className = 'font-pixel text-lg text-purple-300 tracking-widest';
+              waiting.textContent = 'WAITING FOR OPPONENT...';
+              this.matchmakingOverlay.appendChild(waiting);
+            }
+          }
+        };
+        window.addEventListener('keydown', this.spaceStartHandler);
       }
     };
     window.addEventListener('pong:online:matchFound', this.onlineMatchFoundHandler);
 
     this.onlineOpponentLeftHandler = () => {
+      this.onlineOpponentId = null; // already left, no need to notify them
       this.showOnlineDisconnectOverlay('OPPONENT DISCONNECTED');
     };
     window.addEventListener('pong:online:opponentLeft', this.onlineOpponentLeftHandler);
@@ -223,6 +290,39 @@ export class GameScreen {
       this.showOnlineDisconnectOverlay(message ?? 'CONNECTION ERROR');
     };
     window.addEventListener('pong:online:error', this.onlineErrorHandler);
+
+    this.onlineBothReadyHandler = () => {
+      this.matchmakingOverlay?.classList.add('hidden');
+    };
+    window.addEventListener('pong:online:bothReady', this.onlineBothReadyHandler);
+
+    this.onlineRematchRequestedHandler = () => {
+      const btnEl = this.element.querySelector('.rematch-request-btn') as HTMLButtonElement | null;
+      if (btnEl && !btnEl.disabled) {
+        btnEl.textContent = 'OPPONENT WANTS REMATCH!';
+        btnEl.classList.add('animate-pulse');
+      }
+    };
+    window.addEventListener('pong:online:rematchRequested', this.onlineRematchRequestedHandler);
+
+    this.onlineInviteRestartHandler = (e: Event) => {
+      const { roomId } = (e as CustomEvent<{ roomId: string }>).detail;
+      this.victoryOverlay?.remove();
+      this.victoryOverlay = null;
+      this.gameHasEnded   = false;
+      this.wasInviteGame  = true;
+      this.onlineOpponentId = null;
+      state.set('inviteRoomId', roomId);
+      const container = this.element.querySelector('#game-container');
+      if (container) {
+        this.matchmakingOverlay?.remove();
+        this.matchmakingOverlay = this.buildMatchmakingOverlay(true);
+        this.matchmakingOverlay.classList.remove('hidden');
+        container.appendChild(this.matchmakingOverlay);
+      }
+      this.dispatchGameStart();
+    };
+    window.addEventListener('pong:online:inviteRestart', this.onlineInviteRestartHandler);
 
     this.unsubPause = state.on('isPaused', (paused) => {
       paused ? this.showPause() : this.hidePause();
@@ -235,8 +335,12 @@ export class GameScreen {
     if (this.pongGameOverHandler) window.removeEventListener('pong:gameOver', this.pongGameOverHandler);
     if (this.onlineWaitingHandler) window.removeEventListener('pong:online:waiting', this.onlineWaitingHandler);
     if (this.onlineMatchFoundHandler) window.removeEventListener('pong:online:matchFound', this.onlineMatchFoundHandler);
+    if (this.onlineMatchInfoHandler) window.removeEventListener('pong:online:matchFound', this.onlineMatchInfoHandler);
     if (this.onlineOpponentLeftHandler) window.removeEventListener('pong:online:opponentLeft', this.onlineOpponentLeftHandler);
     if (this.onlineErrorHandler) window.removeEventListener('pong:online:error', this.onlineErrorHandler);
+    if (this.onlineBothReadyHandler) window.removeEventListener('pong:online:bothReady', this.onlineBothReadyHandler);
+    if (this.onlineRematchRequestedHandler) window.removeEventListener('pong:online:rematchRequested', this.onlineRematchRequestedHandler);
+    if (this.onlineInviteRestartHandler) window.removeEventListener('pong:online:inviteRestart', this.onlineInviteRestartHandler);
     this.unsubPause?.();
     if (this.spaceStartHandler) window.removeEventListener('keydown', this.spaceStartHandler);
   }
@@ -409,25 +513,50 @@ export class GameScreen {
       });
       overlay.appendChild(nextBtn.render());
     } else {
-      const rematchBtn = new Button({
-        text: 'REMATCH',
-        onClick: () => {
-          overlay.remove();
-          state.set('isPaused', false);
-          state.resetScore();
-          if (state.get('gameMode') === 'local') {
-            this.showStartOverlay();
-          } else {
-            this.dispatchGameStart();
-          }
-        },
-        variant: 'primary',
-      });
-      overlay.appendChild(rematchBtn.render());
+      if (!this.wasInviteGame) {
+        const rematchBtn = new Button({
+          text: 'REMATCH',
+          onClick: () => {
+            overlay.remove();
+            state.set('isPaused', false);
+            state.resetScore();
+            if (state.get('gameMode') === 'local') {
+              this.showStartOverlay();
+            } else {
+              this.matchmakingOverlay = this.buildMatchmakingOverlay();
+              const container = this.element.querySelector('#game-container');
+              if (container) container.appendChild(this.matchmakingOverlay);
+              this.gameHasEnded = false;
+              this.onlineOpponentId = null;
+              this.dispatchGameStart();
+            }
+          },
+          variant: 'primary',
+        });
+        overlay.appendChild(rematchBtn.render());
 
-      const gap = document.createElement('div');
-      gap.className = 'h-3';
-      overlay.appendChild(gap);
+        const gap = document.createElement('div');
+        gap.className = 'h-3';
+        overlay.appendChild(gap);
+      } else if (this.onlineOpponentId !== null) {
+        const opponentId = this.onlineOpponentId;
+        const rematchBtn = new Button({
+          text: 'REMATCH',
+          onClick: () => {
+            ChatService.sendPongRematchRequest(opponentId);
+            const btnEl = overlay.querySelector('.rematch-request-btn') as HTMLButtonElement | null;
+            if (btnEl) { btnEl.textContent = 'WAITING FOR OPPONENT...'; btnEl.disabled = true; }
+          },
+          variant: 'primary',
+        });
+        const rematchEl = rematchBtn.render();
+        rematchEl.classList.add('rematch-request-btn');
+        overlay.appendChild(rematchEl);
+
+        const gap = document.createElement('div');
+        gap.className = 'h-3';
+        overlay.appendChild(gap);
+      }
 
       const menuBtn = new Button({
         text: 'MAIN MENU',
@@ -520,41 +649,46 @@ export class GameScreen {
   }
 
 
-  private buildMatchmakingOverlay(): HTMLDivElement {
+  private buildMatchmakingOverlay(isInvite = false): HTMLDivElement {
     const overlay = document.createElement('div');
     overlay.className = [
+      'hidden',
       'absolute', 'inset-0',
       'flex', 'flex-col', 'items-center', 'justify-center',
       'bg-black/85', 'backdrop-blur-sm',
       'z-30',
     ].join(' ');
 
-    const spinner = document.createElement('div');
-    spinner.className = 'w-12 h-12 border-4 border-purple-700 border-t-purple-300 rounded-full animate-spin mb-6';
-    overlay.appendChild(spinner);
+    if (!isInvite) {
+      const spinner = document.createElement('div');
+      spinner.className = 'w-12 h-12 border-4 border-purple-700 border-t-purple-300 rounded-full animate-spin mb-6';
+      overlay.appendChild(spinner);
+    }
 
     const title = document.createElement('div');
     title.className = 'font-pixel text-lg text-purple-300 tracking-widest mb-2';
-    title.textContent = 'FINDING OPPONENT...';
+    title.textContent = isInvite ? 'JOINING MATCH...' : 'FINDING OPPONENT...';
     overlay.appendChild(title);
 
     const status = document.createElement('div');
     status.className = 'font-mono text-xs text-purple-600 tracking-widest mm-status';
-    status.textContent = 'connecting to server';
+    status.textContent = isInvite ? 'connecting to room' : 'connecting to server';
     overlay.appendChild(status);
 
-    const cancelBtn = new Button({
-      text: 'CANCEL',
-      onClick: () => {
-        window.dispatchEvent(new CustomEvent('pong:stop'));
-        this.router.navigate('/menu');
-      },
-      variant: 'secondary',
-    });
-    const btnWrap = document.createElement('div');
-    btnWrap.className = 'mt-8';
-    btnWrap.appendChild(cancelBtn.render());
-    overlay.appendChild(btnWrap);
+    if (!isInvite) {
+      const cancelBtn = new Button({
+        text: 'CANCEL',
+        onClick: () => {
+          window.dispatchEvent(new CustomEvent('pong:stop'));
+          this.router.navigate('/menu');
+        },
+        variant: 'secondary',
+      });
+      const btnWrap = document.createElement('div');
+      btnWrap.className = 'mt-8';
+      btnWrap.appendChild(cancelBtn.render());
+      overlay.appendChild(btnWrap);
+    }
 
     return overlay;
   }
