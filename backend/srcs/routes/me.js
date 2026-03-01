@@ -6,6 +6,7 @@ import {
 	getUserByEmail,
 	updateUserEmail,
 	updateUserPassword,
+	updateUserLanguage,
 } from '../db/users.js';
 import bcrypt from 'bcryptjs';
 import { writeFile } from 'fs/promises';
@@ -53,6 +54,7 @@ export default async function meRoutes(fastify) {
 				avatar_url: user.avatar_url,
 				status: user.status,
 				language: user.language ?? 'en',
+				two_fa_enabled: !!user.two_fa_enabled,
 				created_at: user.created_at,
 			};
 		}

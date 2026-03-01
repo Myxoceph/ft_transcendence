@@ -117,3 +117,28 @@ export function updateUserPassword(id, passwordHash) {
 		)
 		.run(passwordHash, id);
 }
+
+export function set2FASecret(id, secret) {
+	return db
+		.prepare('UPDATE users SET two_fa_secret = ? WHERE id = ?')
+		.run(secret, id);
+}
+
+export function enable2FA(id) {
+	return db
+		.prepare('UPDATE users SET two_fa_enabled = 1 WHERE id = ?')
+		.run(id);
+}
+
+export function disable2FA(id) {
+	return db
+		.prepare('UPDATE users SET two_fa_enabled = 0, two_fa_secret = NULL WHERE id = ?')
+		.run(id);
+}
+
+export function get2FASecret(id) {
+	const row = db
+		.prepare('SELECT two_fa_secret FROM users WHERE id = ?')
+		.get(id);
+	return row ? row.two_fa_secret : null;
+}
