@@ -87,6 +87,7 @@ export interface Translations {
   chat_failed_msgs:  string;
 
   friends_title:        string;
+  friends_my_profile:   string;
   friends_stats:        string;
   friends_wins:         string;
   friends_losses:       string;
@@ -96,6 +97,9 @@ export interface Translations {
   friends_member_since: string;
   friends_email:        string;
   friends_select_friend: string;
+  friends_match_history: string;
+  friends_online:        string;
+  friends_tournament:    string;
 
   tournament_title:  string;
 
@@ -205,6 +209,7 @@ const en: Translations = {
   chat_failed_msgs:  'Failed to load messages',
 
   friends_title:        'FRIENDS',
+  friends_my_profile:   'MY PROFILE',
   friends_stats:        'STATS',
   friends_wins:         'WINS',
   friends_losses:       'LOSSES',
@@ -214,6 +219,9 @@ const en: Translations = {
   friends_member_since: 'FRIENDS SINCE',
   friends_email:        'EMAIL',
   friends_select_friend: 'Select a friend\nto view their profile',
+  friends_match_history: 'MATCH HISTORY',
+  friends_online:        'ONLINE',
+  friends_tournament:    'TOURNAMENT',
 
   tournament_title:  'TOURNAMENT',
 
@@ -323,6 +331,7 @@ const tr: Translations = {
   chat_failed_msgs:  'Mesajlar yüklenemedi',
 
   friends_title:        'ARKADAŞLAR',
+  friends_my_profile:   'PROFİLİM',
   friends_stats:        'İSTATİSTİKLER',
   friends_wins:         'GALİBİYET',
   friends_losses:       'MAĞLUBİYET',
@@ -332,6 +341,9 @@ const tr: Translations = {
   friends_member_since: 'ARKADAŞLIK TARİHİ',
   friends_email:        'E-POSTA',
   friends_select_friend: 'Profilini görüntülemek için\nbir arkadaş seçin',
+  friends_match_history: 'MAÇ GEÇMİŞİ',
+  friends_online:        'ÇEVRİMİÇİ',
+  friends_tournament:    'TURNUVA',
 
   tournament_title:  'TURNUVA',
 
@@ -441,6 +453,7 @@ const fr: Translations = {
   chat_failed_msgs:  'Impossible de charger les messages',
 
   friends_title:        'AMIS',
+  friends_my_profile:   'MON PROFIL',
   friends_stats:        'STATISTIQUES',
   friends_wins:         'VICTOIRES',
   friends_losses:       'DÉFAITES',
@@ -450,6 +463,9 @@ const fr: Translations = {
   friends_member_since: 'AMIS DEPUIS',
   friends_email:        'E-MAIL',
   friends_select_friend: 'Sélectionnez un ami\npour voir son profil',
+  friends_match_history: 'HISTORIQUE DES MATCHS',
+  friends_online:        'EN LIGNE',
+  friends_tournament:    'TOURNOI',
 
   tournament_title:  'TOURNOI',
 

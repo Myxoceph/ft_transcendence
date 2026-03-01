@@ -293,20 +293,47 @@ export interface UserStats {
   wins: number;
   losses: number;
   total_games: number;
+  online_wins: number;
+  online_losses: number;
+  online_total: number;
+  tournament_wins: number;
+  tournament_losses: number;
+  tournament_total: number;
 }
 
-export interface UserProfile {
-  id: number;
-  email: string;
+export interface UserStatsResponse {
+  user_id: number;
   username: string | null;
-  avatar_url: string | null;
-  status: string;
-  created_at: string;
   stats: UserStats;
 }
 
-export async function apiGetUserProfile(userId: number): Promise<UserProfile> {
-  return request(`/users/${userId}/profile`);
+export interface MatchHistoryEntry {
+  id: number;
+  mode: 'online' | 'tournament';
+  played_at: string | null;
+  tournament_id: number | null;
+  opponent_id: number;
+  opponent_username: string | null;
+  opponent_avatar: string | null;
+  user_score: number;
+  opponent_score: number;
+  result: 'win' | 'loss' | 'draw';
+}
+
+export async function apiGetUserStats(userId: number): Promise<UserStatsResponse> {
+  return request(`/users/${userId}/stats`);
+}
+
+export async function apiGetUserMatchHistory(userId: number): Promise<{ user_id: number; username: string | null; match_history: MatchHistoryEntry[] }> {
+  return request(`/users/${userId}/match-history`);
+}
+
+export async function apiGetMyStats(): Promise<{ stats: UserStats }> {
+  return request('/me/stats');
+}
+
+export async function apiGetMyMatchHistory(): Promise<{ match_history: MatchHistoryEntry[] }> {
+  return request('/me/match-history');
 }
 
 export interface Tournament {
