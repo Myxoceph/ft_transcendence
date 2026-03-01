@@ -11,6 +11,8 @@ services:
     volumes:
       - ./backend/srcs/db:/app/backend/srcs/db
       - ./backend/uploads:/app/backend/uploads
+    networks:
+      - transcendence_net
     restart: always
 
   nginx:
@@ -21,5 +23,12 @@ services:
     ports:
       - "443:443"
     depends_on:
-      - web 
+      - web
+    networks:
+      - transcendence_net
     restart: always
+
+networks:
+  transcendence_net:
+    driver: bridge
+    name: transcendence_network
