@@ -89,12 +89,18 @@ export class GameRoom {
 	}
 
 	_startGameLoop() {
-		const tickDuration = 1000 / this.tickRate;
+		const tickMs = 1000 / this.tickRate;
+		let expected  = Date.now() + tickMs;
 
-		this.tickInterval = setInterval(() => {
+		const loop = () => {
+			if (!this.isActive) return;
 			this._tick();
-		}, tickDuration);
+			const drift = Date.now() - expected;
+			expected   += tickMs;
+			this.tickInterval = setTimeout(loop, Math.max(0, tickMs - drift));
+		};
 
+		this.tickInterval = setTimeout(loop, tickMs);
 		console.log(`Game loop started (${this.tickRate} ticks/sec) in room ${this.id}`);
 	}
 
@@ -102,7 +108,7 @@ export class GameRoom {
 		if (!this.isActive || !this.player1 || !this.player2) return;
 
 		const now       = Date.now();
-		const deltaTime = (now - this.lastTickTime) / 1000;
+		const deltaTime = Math.min((now - this.lastTickTime) / 1000, 0.05); // max 50ms cap
 
 		this.lastTickTime = now;
 
@@ -220,7 +226,7 @@ export class GameRoom {
 
 	_stopGame() {
 		if (this.tickInterval) {
-			clearInterval(this.tickInterval);
+			clearTimeout(this.tickInterval);
 			this.tickInterval = null;
 		}
 

@@ -9,6 +9,8 @@ import {
 	getPendingRequests,
 	getSentRequests,
 	checkFriendshipStatus,
+	getFriendshipDetails,
+	removeFriendOrRequest,
 	getOnlineFriends,
 	isBlocked,
 	getBlockedUsers,
@@ -67,7 +69,7 @@ export default async function friendsRoutes(fastify) {
 				if (ws && ws.readyState === 1) {
 					ws.send(
 						JSON.stringify({
-							type: 'friend_request',
+							type: 'friend:request',
 							user_id: currentUserId,
 							username: request.user.username || request.user.email,
 						})
@@ -91,7 +93,13 @@ export default async function friendsRoutes(fastify) {
 			const userId = request.user.id;
 			const friends = getFriendsList(userId);
 
-			return { friends };
+			return {
+				friends: friends.map((f) => ({
+					...f,
+					user_id: f.id,
+					is_online: f.status === 'online',
+				})),
+			};
 		}
 	);
 
@@ -102,9 +110,39 @@ export default async function friendsRoutes(fastify) {
 		},
 		async (request) => {
 			const userId = request.user.id;
-			const requests = getPendingRequests(userId);
+			const mapReq = (r) => ({
+				user_id: r.id,
+				username: r.username,
+				avatar_url: r.avatar_url,
+				status: r.status,
+				created_at: r.requested_at,
+			});
+			const incoming = getPendingRequests(userId).map(mapReq);
+			const sent = getSentRequests(userId).map(mapReq);
 
-			return { requests };
+			return { incoming, sent };
+		}
+	);
+
+	fastify.get(
+		'/friends/:userId/status',
+		{
+			preHandler: fastify.authGuard,
+			schema: {
+				params: {
+					type: 'object',
+					required: ['userId'],
+					properties: {
+						userId: { type: 'string', pattern: '^[0-9]+$' },
+					},
+				},
+			},
+		},
+		async (request) => {
+			const currentUserId = request.user.id;
+			const friendId = parseInt(request.params.userId, 10);
+			const details = getFriendshipDetails(currentUserId, friendId);
+			return { status: details.status };
 		}
 	);
 
@@ -151,7 +189,7 @@ export default async function friendsRoutes(fastify) {
 			if (ws && ws.readyState === 1) {
 				ws.send(
 					JSON.stringify({
-						type: 'friend_request_accepted',
+						type: 'friend:accepted',
 						user_id: currentUserId,
 						username: request.user.username || request.user.email,
 					})
@@ -206,17 +244,11 @@ export default async function friendsRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const currentUserId = request.user.id;
 			const friendId = parseInt(request.params.userId, 10);
 
-			const status = checkFriendshipStatus(currentUserId, friendId);
-			if (status !== 'accepted') {
-				reply.code(400);
-				return { error: 'Not friends with this user' };
-			}
-
-			removeFriend(currentUserId, friendId);
+			removeFriendOrRequest(currentUserId, friendId);
 
 			return { success: true };
 		}

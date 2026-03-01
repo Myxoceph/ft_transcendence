@@ -1,15 +1,16 @@
 import { Router } from '../core/Router.js';
 import { state } from '../core/StateManager.js';
-import { apiLogin, apiRegister, apiGetMe, redirectToGoogle } from '../utils/api.js';
+import { apiLogin, apiRegister, apiGetMe, redirectToGoogle, api2FAAuthenticate } from '../utils/api.js';
 import { i18n, type Locale } from '../core/i18n.js';
 
-type Tab = 'login' | 'register';
+type Tab = 'login' | 'register' | 'twofa';
 
 export class AuthScreen {
   private router: Router;
   private element: HTMLDivElement;
   private currentTab: Tab = 'login';
   private isLoading = false;
+  private twoFATempToken: string | null = null;
   private _unsubI18n: (() => void) | null = null;
   private _container: HTMLElement | null = null;
 
@@ -151,6 +152,8 @@ export class AuthScreen {
     container.innerHTML = '';
     if (this.currentTab === 'login') {
       container.appendChild(this.buildLoginForm());
+    } else if (this.currentTab === 'twofa') {
+      container.appendChild(this.buildTwoFAForm());
     } else {
       container.appendChild(this.buildRegisterForm());
     }
@@ -181,8 +184,17 @@ export class AuthScreen {
 
       this.setLoading(submitBtn, true);
       try {
-        await apiLogin(emailVal, passVal);
-        await this.onAuthSuccess();
+        const res = await apiLogin(emailVal, passVal);
+        if (res.requires2FA && res.tempToken) {
+          this.twoFATempToken = res.tempToken;
+          const formContainer = this.element.querySelector('#auth-form-container') as HTMLDivElement | null;
+          if (formContainer) {
+            this.currentTab = 'twofa';
+            this.renderForm(formContainer);
+          }
+        } else {
+          await this.onAuthSuccess();
+        }
       } catch (ex: unknown) {
         errorEl.textContent = (ex instanceof Error ? ex.message : i18n.t('auth_login_fail'));
       } finally {
@@ -191,6 +203,102 @@ export class AuthScreen {
     });
 
     return form;
+  }
+
+  private buildTwoFAForm(): HTMLDivElement {
+    const wrap = document.createElement('div');
+    wrap.className = 'flex flex-col gap-4';
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'text-center';
+    const icon = document.createElement('div');
+    icon.className = 'font-pixel text-3xl text-purple-300 mb-2';
+    icon.textContent = '🔒';
+    const title = document.createElement('p');
+    title.className = 'font-pixel text-xs text-purple-200 tracking-widest uppercase';
+    title.textContent = i18n.t('tfa_prompt_title');
+    const desc = document.createElement('p');
+    desc.className = 'font-mono text-xs text-purple-500 mt-2 leading-relaxed';
+    desc.textContent = i18n.t('tfa_prompt_desc');
+    titleEl.append(icon, title, desc);
+    wrap.appendChild(titleEl);
+
+    const codeWrap = document.createElement('div');
+    codeWrap.className = 'flex flex-col gap-1';
+    const codeLbl = document.createElement('label');
+    codeLbl.className = 'font-pixel text-[8px] text-purple-500 tracking-widest text-center';
+    codeLbl.textContent = '6-DIGIT CODE';
+    const codeInput = document.createElement('input');
+    codeInput.type = 'text';
+    codeInput.inputMode = 'numeric';
+    codeInput.maxLength = 6;
+    codeInput.placeholder = i18n.t('tfa_code_ph');
+    codeInput.autocomplete = 'one-time-code';
+    codeInput.className = [
+      'w-full px-4 py-4',
+      'bg-black/70 border-4 border-purple-700',
+      'font-pixel text-2xl text-purple-100 text-center tracking-[0.5em]',
+      'placeholder:text-purple-800',
+      'focus:outline-none focus:border-purple-400',
+      'focus:shadow-[0_0_12px_rgba(147,51,234,0.4)]',
+      'transition-all duration-150',
+      'caret-purple-400',
+    ].join(' ');
+    codeInput.addEventListener('input', () => {
+      codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 6);
+    });
+    codeWrap.append(codeLbl, codeInput);
+    wrap.appendChild(codeWrap);
+
+    const errorEl = this.buildError();
+    wrap.appendChild(errorEl);
+
+    const verifyBtn = this.buildSubmitBtn(i18n.t('tfa_authenticate'));
+    verifyBtn.type = 'button';
+    verifyBtn.addEventListener('click', async () => {
+      if (this.isLoading) return;
+      const code = codeInput.value.trim();
+      if (code.length !== 6) {
+        errorEl.textContent = '> ENTER 6-DIGIT CODE';
+        return;
+      }
+      errorEl.textContent = '';
+      this.setLoading(verifyBtn, true, i18n.t('tfa_loading'));
+      try {
+        await api2FAAuthenticate(this.twoFATempToken!, code);
+        this.twoFATempToken = null;
+        await this.onAuthSuccess();
+      } catch {
+        errorEl.textContent = `> ${i18n.t('tfa_error').toUpperCase()}`;
+        codeInput.value = '';
+        codeInput.focus();
+      } finally {
+        this.setLoading(verifyBtn, false);
+      }
+    });
+    codeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') verifyBtn.click();
+    });
+    wrap.appendChild(verifyBtn);
+
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.textContent = i18n.t('tfa_back');
+    backBtn.className = [
+      'font-pixel text-[8px] text-purple-600',
+      'hover:text-purple-400 transition-colors',
+      'cursor-pointer focus:outline-none mt-1 text-center',
+    ].join(' ');
+    backBtn.addEventListener('click', () => {
+      this.twoFATempToken = null;
+      this.currentTab = 'login';
+      const formContainer = this.element.querySelector('#auth-form-container') as HTMLDivElement | null;
+      if (formContainer) this.renderForm(formContainer);
+    });
+    wrap.appendChild(backBtn);
+
+    setTimeout(() => codeInput.focus(), 50);
+    return wrap;
   }
 
   private buildRegisterForm(): HTMLFormElement {
@@ -235,7 +343,6 @@ export class AuthScreen {
   private async onAuthSuccess(): Promise<void> {
     const user = await apiGetMe();
     state.set('authUser', user);
-    // Kullanıcının kayıtlı dilini uygula
     if (user.language && user.language !== i18n.locale) {
       i18n.setLocale(user.language as Locale);
     }
@@ -318,9 +425,9 @@ export class AuthScreen {
     return btn;
   }
 
-  private setLoading(btn: HTMLButtonElement, loading: boolean): void {
+  private setLoading(btn: HTMLButtonElement, loading: boolean, loadingText?: string): void {
     this.isLoading = loading;
     btn.disabled = loading;
-    btn.textContent = loading ? i18n.t('auth_loading') : (btn.dataset.defaultText ?? '');
+    btn.textContent = loading ? (loadingText ?? i18n.t('auth_loading')) : (btn.dataset.defaultText ?? '');
   }
 }

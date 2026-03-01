@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import websocket from '@fastify/websocket';
+import staticFiles from '@fastify/static';
 import { authGuard } from './plugins/auth.js';
 import './db/migrate.js';
 import wsRoutes from './routes/ws.js';
@@ -36,7 +37,8 @@ await fastify.register(cors, {
 			return cb(null, true);
 		}
 
-		if (origin.includes(':3000') || origin.includes('localhost')) {
+		const allowed = (process.env.FRONTEND_URL ?? 'https://localhost:4000');
+		if (origin === allowed || origin.includes('localhost')) {
 			return cb(null, true);
 		}
 
@@ -66,5 +68,15 @@ await fastify.register(tournamentsRoutes);
 await fastify.register(friendsRoutes);
 await fastify.register(messagesRoutes);
 await fastify.register(twoFARoutes);
+
+await fastify.register(staticFiles, {
+	root: join(__dirname, '../../frontend/public'),
+	prefix: '/',
+	wildcard: false,
+});
+
+fastify.setNotFoundHandler((_request, reply) => {
+	reply.sendFile('index.html');
+});
 
 await fastify.listen({ port: 4000, host: '0.0.0.0' });

@@ -26,6 +26,7 @@ export interface AuthUser {
   avatar_url: string | null;
   status: string;
   language: string;
+  two_fa_enabled: number; // 0 = disabled, 1 = enabled
   created_at: string;
 }
 
@@ -95,13 +96,50 @@ export async function apiRegister(
   return res;
 }
 
+export interface LoginResponse {
+  token?: string;
+  requires2FA?: boolean;
+  tempToken?: string;
+}
+
 export async function apiLogin(
   email: string,
   password: string
-): Promise<{ token: string }> {
-  const res = await request<{ token: string }>(
+): Promise<LoginResponse> {
+  const res = await request<LoginResponse>(
     '/login',
     { method: 'POST', body: JSON.stringify({ email, password }) },
+    false
+  );
+  // Sadece tam JWT varsa kaydet
+  if (res.token) setToken(res.token);
+  return res;
+}
+
+export interface TwoFASetupResponse {
+  qrCode: string;
+  secret: string;
+}
+
+export async function api2FASetup(): Promise<TwoFASetupResponse> {
+  return request<TwoFASetupResponse>('/2fa/setup', { method: 'POST' });
+}
+
+export async function api2FAVerify(code: string): Promise<{ success: boolean }> {
+  return request('/2fa/verify', { method: 'POST', body: JSON.stringify({ code }) });
+}
+
+export async function api2FADisable(code: string): Promise<{ success: boolean }> {
+  return request('/2fa/disable', { method: 'POST', body: JSON.stringify({ code }) });
+}
+
+export async function api2FAAuthenticate(
+  tempToken: string,
+  code: string
+): Promise<{ token: string }> {
+  const res = await request<{ token: string }>(
+    '/2fa/authenticate',
+    { method: 'POST', body: JSON.stringify({ tempToken, code }) },
     false
   );
   setToken(res.token);

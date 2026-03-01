@@ -48,15 +48,24 @@ export default async function wsRoutes(fastify) {
 
 		const onlineFriends = getOnlineFriends(userId);
 		onlineFriends.forEach((friend) => {
+			// Arkadaşa "bu kullanıcı online" bildir
 			const friendSocket = connectedUsers.get(friend.id);
 			if (friendSocket && friendSocket.readyState === 1) {
 				friendSocket.send(
 					JSON.stringify({
-						type: 'friend_online',
+						type: 'friend:online',
 						user_id: userId,
 					})
 				);
 			}
+			try {
+				socket.send(
+					JSON.stringify({
+						type: 'friend:online',
+						user_id: friend.id,
+					})
+				);
+			} catch (_) {}
 		});
 
 		try {
@@ -77,6 +86,10 @@ export default async function wsRoutes(fastify) {
 				switch (data.type) {
 					case 'direct_message':
 						handleDirectMessage(socket, userId, data);
+						break;
+
+					case 'typing':
+						handleTyping(userId, data);
 						break;
 
 					case 'find_match':
@@ -190,7 +203,7 @@ export default async function wsRoutes(fastify) {
 				if (friendSocket && friendSocket.readyState === 1) {
 					friendSocket.send(
 						JSON.stringify({
-							type: 'friend_offline',
+							type: 'friend:offline',
 							user_id: userId,
 						})
 					);
@@ -204,6 +217,20 @@ export default async function wsRoutes(fastify) {
 			console.error(`WebSocket error for user ${userId}:`, err);
 		});
 	});
+}
+
+function handleTyping(senderId, data) {
+	const { recipientId, isTyping } = data;
+	if (!recipientId) return;
+
+	const recipientSocket = connectedUsers.get(recipientId);
+	if (recipientSocket && recipientSocket.readyState === 1) {
+		recipientSocket.send(JSON.stringify({
+			type: 'typing',
+			user_id: senderId,
+			is_typing: isTyping,
+		}));
+	}
 }
 
 function handleFindMatch(userId) {
