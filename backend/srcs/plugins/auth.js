@@ -17,9 +17,13 @@ export async function authGuard(request, reply) {
 
 	try {
 		const decoded = jwt.verify(token, process.env.JWT_SECRET);
+		if (decoded.twoFAPending) {
+			reply.code(401);
+			throw new Error('Token not valid for API access. Complete 2FA first.');
+		}
 		request.user = decoded;
 	} catch (err) {
 		reply.code(401);
-		throw new Error('Invalid or expired token');
+		throw new Error(err.message || 'Invalid or expired token');
 	}
 }

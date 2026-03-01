@@ -74,6 +74,15 @@ export default async function authRoutes(fastify) {
 				return { error: 'Invalid credentials' };
 			}
 
+			if (user.two_fa_enabled) {
+				const tempToken = jwt.sign(
+					{ id: user.id, email: user.email, twoFAPending: true },
+					process.env.JWT_SECRET,
+					{ expiresIn: '5m' }
+				);
+				return { requires2FA: true, tempToken };
+			}
+
 			const token = jwt.sign({ id: user.id, email: user.email }, process.env.JWT_SECRET, {
 				expiresIn: '1h',
 			});
