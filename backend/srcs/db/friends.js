@@ -138,7 +138,6 @@ export function checkFriendshipStatus(userId, friendId) {
 }
 
 export function getFriendshipDetails(userId, friendId) {
-	// Check if blocked
 	const blockedByMe = db.prepare(
 		'SELECT 1 FROM blocked_users WHERE user_id = ? AND blocked_user_id = ?'
 	).get(userId, friendId);

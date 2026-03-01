@@ -218,12 +218,16 @@ function initGame(player1Name: string, player2Name: string, settings?: Record<st
 	));
 
 	collisionSystem.registerCollisionCallback(ballEntity.id, (event: CollisionEvent) => {
-		const ball        = event.entityA.id === ballEntity.id ? event.entityA : event.entityB;
-		const ballVel     = ball.getComponent<VelocityComponent>('Velocity');
+		const ballVel = ballEntity.getComponent<VelocityComponent>('Velocity');
 		if (!ballVel) return;
-		const reflected   = CollisionDetection.reflect(ballVel.linear, event.normal);
+
+		const isBallA = event.entityA.id === ballEntity.id;
+		const dot     = Vector3.Dot(ballVel.linear, event.normal);
+		if (isBallA ? dot <= 0 : dot >= 0) return;
+
+		const reflected = CollisionDetection.reflect(ballVel.linear, event.normal);
 		ballVel.linear.copyFrom(reflected);
-		const speed       = ballVel.linear.length();
+		const speed = ballVel.linear.length();
 		ballVel.linear.normalize().scaleInPlace(speed * 1.01);
 	});
 
@@ -251,9 +255,6 @@ function initGame(player1Name: string, player2Name: string, settings?: Record<st
 
 		world.update(deltaTime);
 
-		// Paddle sınır kontrolü
-		// Wall depth = 0.5 (half = 0.25), paddle depth = 3 (half = 1.5)
-		// Paddle center must stay within: ARENA_HEIGHT/2 - wallHalf - paddleHalf = 6 - 0.25 - 1.5 = 4.25
 		for (const entity of [paddle1Entity, paddle2Entity]) {
 			const t = entity.getComponent<TransformComponent>('Transform');
 			if (t) {

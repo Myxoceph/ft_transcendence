@@ -111,7 +111,7 @@ export class GameRoom {
 		if (!this.isActive || !this.player1 || !this.player2) return;
 
 		const now       = Date.now();
-		const deltaTime = Math.min((now - this.lastTickTime) / 1000, 0.05); // max 50ms cap
+		const deltaTime = Math.min((now - this.lastTickTime) / 1000, 0.05);
 
 		this.lastTickTime = now;
 

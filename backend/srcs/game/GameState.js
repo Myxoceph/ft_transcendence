@@ -40,13 +40,12 @@ export class GameState {
 	_updateSinglePaddle(key, input, deltaTime) {
 		this[key] += input * this.PADDLE_SPEED * deltaTime;
 
-		// Wall depth = 0.5 (half = 0.25). Paddle edge must not cross wall inner face.
-		const halfArena  = this.ARENA_H * 0.5;   // 6
-		const wallHalf   = 0.25;                  // wall depth 0.5 / 2
-		const paddleHalf = this.PADDLE_DEPTH * 0.5; // 1.5
+		const halfArena  = this.ARENA_H * 0.5;
+		const wallHalf   = 0.25;
+		const paddleHalf = this.PADDLE_DEPTH * 0.5;
 
-		const min = -(halfArena - wallHalf - paddleHalf); // -4.25
-		const max = +(halfArena - wallHalf - paddleHalf); // +4.25
+		const min = -(halfArena - wallHalf - paddleHalf);
+		const max = +(halfArena - wallHalf - paddleHalf);
 
 		this[key] = Math.max(min, Math.min(max, this[key]));
 	}
@@ -61,13 +60,23 @@ export class GameState {
 		if (!Physics.checkAABBCollision(ballAABB, paddleAABB)) return;
 
 		const normal = Physics.getCollisionNormal(ballAABB, paddleAABB);
+		const dot = this.ballVelocity.x * normal.x + this.ballVelocity.z * normal.z;
+		if (dot <= 0) return;
 
 		this.ballVelocity = Physics.reflect(this.ballVelocity, normal);
 
-		if (isLeft) {
-			this.ballPosition.x = paddleAABB.max.x + this.BALL_RADIUS;
+		if (Math.abs(normal.x) >= Math.abs(normal.z)) {
+			if (isLeft) {
+				this.ballPosition.x = paddleAABB.max.x + this.BALL_RADIUS;
+			} else {
+				this.ballPosition.x = paddleAABB.min.x - this.BALL_RADIUS;
+			}
 		} else {
-			this.ballPosition.x = paddleAABB.min.x - this.BALL_RADIUS;
+			if (normal.z > 0) {
+				this.ballPosition.z = paddleAABB.max.z + this.BALL_RADIUS;
+			} else {
+				this.ballPosition.z = paddleAABB.min.z - this.BALL_RADIUS;
+			}
 		}
 
 		const speed = Math.hypot(this.ballVelocity.x, this.ballVelocity.y, this.ballVelocity.z);

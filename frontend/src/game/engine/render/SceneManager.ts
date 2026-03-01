@@ -33,9 +33,9 @@ export class SceneManager
 	{
 		this.camera = new ArcRotateCamera(
 			'camera',
-			-Math.PI / 2,   // behind player 1 (left paddle, x = -9)
-			Math.PI / 3,    // 60° elevation
-			18,             // zoomed out enough to see the full 20×12 board
+			-Math.PI / 2,
+			Math.PI / 3,
+			18,
 			target,
 			this.scene
 		);
