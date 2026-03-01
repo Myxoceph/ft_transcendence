@@ -21,3 +21,10 @@ package-lock.json
 .github
 
 backend/certs/
+
+.log_backend.txt
+.log_frontend.txt
+.services.pid
+build.sh
+Makefile
+services.sh
