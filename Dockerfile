@@ -11,14 +11,19 @@ RUN npm run build
 
 FROM node:20-alpine
 
+RUN mkdir -p /app/backend && chown -R node:node /app/backend
+
 WORKDIR /app/backend
 
-COPY backend/package*.json ./
+COPY --chown=node:node backend/package*.json ./
+
+USER node
+
 RUN npm install
 
-COPY backend/ .
+COPY --chown=node:node backend/ .
 
-COPY --from=frontend-builder /app/frontend/dist ./public
+COPY --chown=node:node --from=frontend-builder /app/frontend/dist ./public
 
 RUN chmod +x start.sh
 
