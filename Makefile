@@ -2,9 +2,20 @@ NAME = transcendence
 
 COMPOSE = docker-compose
 
-all: up
+DIR_DB = backend/srcs/db
+DIR_UPLOADS = backend/uploads/avatars
 
-up:
+all: setup up
+
+setup:
+	@mkdir -p $(DIR_DB)
+	@mkdir -p $(DIR_UPLOADS)
+	@if [ ! -f .env ]; then \
+		cp .env.example .env; \
+		echo "DIKKAT: .env dosyasi olusturuldu. Lutfen icerigindeki sifreleri ayarlayin!"; \
+	fi
+
+up: setup
 	$(COMPOSE) up --build -d
 
 down:
@@ -18,4 +29,4 @@ fclean: clean
 
 re: fclean all
 
-.PHONY: all up down clean fclean re
+.PHONY: all setup up down clean fclean re
