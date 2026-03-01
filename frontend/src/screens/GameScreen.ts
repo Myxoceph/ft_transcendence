@@ -23,6 +23,8 @@ export class GameScreen {
   private onlineOpponentLeftHandler: ((e: Event) => void) | null = null;
   private onlineErrorHandler: ((e: Event) => void) | null = null;
   private unsubPause: (() => void) | null = null;
+  private startOverlay: HTMLDivElement | null = null;
+  private spaceStartHandler: ((e: KeyboardEvent) => void) | null = null;
 
   constructor(router: Router) {
     this.router = router;
@@ -84,10 +86,15 @@ export class GameScreen {
 
     this.attachListeners();
 
-    this.dispatchGameStart();
+    if (mode === 'local') {
+      this.showStartOverlay();
+    } else {
+      this.dispatchGameStart();
+    }
   }
 
   unmount(): void {
+    this.hideStartOverlay();
     this.detachListeners();
     this.scoreboard?.destroy();
     this.canvas = null;
@@ -95,6 +102,53 @@ export class GameScreen {
     if (state.get('gameMode') === 'online') {
       ChatService.connect();
     }
+  }
+
+  private showStartOverlay(): void {
+    this.startOverlay?.remove();
+    this.startOverlay = this.buildStartOverlay();
+    const container = this.element.querySelector('#game-container');
+    if (container) container.appendChild(this.startOverlay);
+
+    this.spaceStartHandler = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        this.hideStartOverlay();
+        this.dispatchGameStart();
+      }
+    };
+    window.addEventListener('keydown', this.spaceStartHandler);
+  }
+
+  private hideStartOverlay(): void {
+    if (this.spaceStartHandler) {
+      window.removeEventListener('keydown', this.spaceStartHandler);
+      this.spaceStartHandler = null;
+    }
+    this.startOverlay?.remove();
+    this.startOverlay = null;
+  }
+
+  private buildStartOverlay(): HTMLDivElement {
+    const overlay = document.createElement('div');
+    overlay.className = [
+      'absolute', 'inset-0',
+      'flex', 'flex-col', 'items-center', 'justify-center',
+      'bg-black/90',
+      'z-30',
+    ].join(' ');
+
+    const title = document.createElement('div');
+    title.className = 'font-pixel text-2xl text-purple-300 tracking-widest mb-4 neon-glow-text animate-pulse';
+    title.textContent = 'READY?';
+    overlay.appendChild(title);
+
+    const hint = document.createElement('div');
+    hint.className = 'font-pixel text-sm text-purple-500 tracking-widest';
+    hint.textContent = 'PRESS SPACE TO START';
+    overlay.appendChild(hint);
+
+    return overlay;
   }
 
   private dispatchGameStart(): void {
@@ -184,6 +238,7 @@ export class GameScreen {
     if (this.onlineOpponentLeftHandler) window.removeEventListener('pong:online:opponentLeft', this.onlineOpponentLeftHandler);
     if (this.onlineErrorHandler) window.removeEventListener('pong:online:error', this.onlineErrorHandler);
     this.unsubPause?.();
+    if (this.spaceStartHandler) window.removeEventListener('keydown', this.spaceStartHandler);
   }
 
   private handleKey(e: KeyboardEvent): void {
@@ -360,7 +415,11 @@ export class GameScreen {
           overlay.remove();
           state.set('isPaused', false);
           state.resetScore();
-          this.dispatchGameStart();
+          if (state.get('gameMode') === 'local') {
+            this.showStartOverlay();
+          } else {
+            this.dispatchGameStart();
+          }
         },
         variant: 'primary',
       });
