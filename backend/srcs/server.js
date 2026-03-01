@@ -18,6 +18,7 @@ import avatarsRoutes from './routes/avatars.js';
 import messagesRoutes from './routes/messages.js';
 import tournamentsRoutes from './routes/tournaments.js';
 import friendsRoutes from './routes/friends.js';
+import twoFARoutes from './routes/2fa.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -64,5 +65,6 @@ await fastify.register(avatarsRoutes);
 await fastify.register(tournamentsRoutes);
 await fastify.register(friendsRoutes);
 await fastify.register(messagesRoutes);
+await fastify.register(twoFARoutes);
 
 await fastify.listen({ port: 4000, host: '0.0.0.0' });
