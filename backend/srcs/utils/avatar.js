@@ -1,6 +1,10 @@
 import { randomUUID } from 'crypto';
 import { unlink } from 'fs/promises';
-import path from 'path';
+import path, { dirname } from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const AVATARS_DIR = path.join(__dirname, '../../uploads/avatars');
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 const MAX_SIZE = 5 * 1024 * 1024;
@@ -46,7 +50,7 @@ export function generateUniqueFilename(originalFilename) {
 export async function deleteAvatar(filename) {
 	if (!filename) return;
 
-	const avatarPath = path.join(process.cwd(), 'uploads', 'avatars', filename);
+	const avatarPath = path.join(AVATARS_DIR, filename);
 	try {
 		await unlink(avatarPath);
 	} catch (err) {

@@ -11,7 +11,8 @@ import {
 import bcrypt from 'bcryptjs';
 import { writeFile } from 'fs/promises';
 import { existsSync } from 'fs';
-import path from 'path';
+import path, { dirname } from 'path';
+import { fileURLToPath } from 'url';
 import {
 	validateFileType,
 	validateFileSize,
@@ -19,6 +20,9 @@ import {
 	deleteAvatar,
 	extractFilenameFromUrl,
 } from '../utils/avatar.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const AVATARS_DIR = path.join(__dirname, '../../uploads/avatars');
 
 export default async function meRoutes(fastify) {
 	fastify.get(
@@ -39,7 +43,7 @@ export default async function meRoutes(fastify) {
 			if (user.avatar_url) {
 				const filename = extractFilenameFromUrl(user.avatar_url);
 				if (filename && filename !== '00000000-0000-0000-0000-000000000000.jpg') {
-					const avatarPath = path.join(process.cwd(), 'uploads', 'avatars', filename);
+					const avatarPath = path.join(AVATARS_DIR, filename);
 					if (!existsSync(avatarPath)) {
 						updateUserAvatar(userId, '/avatars/00000000-0000-0000-0000-000000000000.jpg');
 						user.avatar_url = '/avatars/00000000-0000-0000-0000-000000000000.jpg';
@@ -155,7 +159,7 @@ export default async function meRoutes(fastify) {
 			}
 
 			const filename = generateUniqueFilename(data.filename);
-			const avatarPath = path.join(process.cwd(), 'uploads', 'avatars', filename);
+			const avatarPath = path.join(AVATARS_DIR, filename);
 
 			await writeFile(avatarPath, buffer);
 			
