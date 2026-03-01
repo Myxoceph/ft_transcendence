@@ -99,12 +99,12 @@ export class MenuScreen {
             badge.classList.remove('flex');
           }
         };
-        // İlk yükleme
+
         apiGetUnreadCount().then(({ count }) => {
           state.set('unreadCount', count);
           updateBadge(count);
         }).catch(() => {});
-        // Gerçek zamanlı güncelleme
+
         const unsub = state.on('unreadCount', updateBadge);
         this._unsubUnread = unsub;
       } else {
@@ -176,7 +176,6 @@ export class MenuScreen {
     this.keyHandler = this.handleKey.bind(this);
     window.addEventListener('keydown', this.keyHandler);
 
-    // Dil değişince yeniden render et
     this._unsubI18n = i18n.on(() => {
       this._unsubUnread?.();
       this._unsubUnread = null;

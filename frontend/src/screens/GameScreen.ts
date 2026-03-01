@@ -92,7 +92,6 @@ export class GameScreen {
     this.scoreboard?.destroy();
     this.canvas = null;
     this.element.remove();
-    // Online oyun bittikten sonra chat bağlantısını geri aç.
     if (state.get('gameMode') === 'online') {
       ChatService.connect();
     }
@@ -103,8 +102,6 @@ export class GameScreen {
     const score = state.get('score');
 
     if (mode === 'online') {
-      // ChatService'i kasıtlı olarak kes; oyun için ayrı WS açılacak.
-      // Aksi hâlde ChatService reconnect ederek oyun socket'ini kapatır.
       ChatService.disconnect();
 
       const playerName = state.get('authUser')?.username ?? 'Player';
@@ -200,8 +197,6 @@ export class GameScreen {
     }
   }
 
-  // ── Pause ─────────────────────────────────────────────────────────────────
-
   private togglePause(): void {
     const paused = !state.get('isPaused');
     state.set('isPaused', paused);
@@ -222,12 +217,9 @@ export class GameScreen {
     }
   }
 
-  // ── Victory screen ────────────────────────────────────────────────────────
-
   showVictoryScreen(winner: string): void {
     const mode = state.get('gameMode');
 
-    // Remove existing overlay
     this.victoryOverlay?.remove();
     this.victoryOverlay = this.buildVictoryOverlay(winner, mode === 'tournament');
     const container = this.element.querySelector('#game-container');
@@ -272,8 +264,6 @@ export class GameScreen {
 
   // ── Builders ──────────────────────────────────────────────────────────────
 
-  private buildRoundLabel(): string {
-    const t = state.get('tournament');
     const total = t.matches.length;
     const r = t.currentRound;
     if (total - r === 1) return 'FINAL';
@@ -417,7 +407,6 @@ export class GameScreen {
     const t = state.get('tournament');
     if (t.players.length > 0) {
       const table = document.createElement('table');
-      table.className = 'mt-6 w-full font-mono text-xs text-purple-300 border-collapse';
       table.innerHTML = `
         <thead>
           <tr class="border-b border-purple-700">
@@ -476,8 +465,6 @@ export class GameScreen {
   private buildMatchmakingOverlay(): HTMLDivElement {
     const overlay = document.createElement('div');
     overlay.className = [
-      'absolute', 'inset-0',
-      'flex', 'flex-col', 'items-center', 'justify-center',
       'bg-black/85', 'backdrop-blur-sm',
       'z-30',
     ].join(' ');
