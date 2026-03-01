@@ -5,6 +5,7 @@ import { getUserById, updateUserStatus } from '../db/users.js';
 import { getOnlineFriends } from '../db/friends.js';
 import { Player } from '../game/Player.js';
 import { GameRoom } from '../game/GameRoom.js';
+import { recordOnlineMatch } from '../db/stats.js';
 
 const connectedUsers = new Map();
 
@@ -269,6 +270,13 @@ function createMatch(player1, player2) {
 	const room   = new GameRoom(roomID);
 
 	room.onGameComplete = (id) => cleanupRoom(id);
+	room.onMatchResult  = (result) => {
+		try {
+			recordOnlineMatch(result);
+		} catch (err) {
+			console.error('Failed to record online match result:', err);
+		}
+	};
 
 	room.addPlayer(player1);
 	room.addPlayer(player2);
