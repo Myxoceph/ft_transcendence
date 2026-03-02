@@ -2,7 +2,6 @@ import { Router } from './core/Router.js';
 import { state } from './core/StateManager.js';
 import { MenuScreen } from './screens/MenuScreen.js';
 import { GameScreen } from './screens/GameScreen.js';
-import { TournamentScreen, TournamentBracketScreen } from './screens/TournamentScreen.js';
 import { TournamentOnlineScreen } from './screens/TournamentOnlineScreen.js';
 import { SettingsScreen } from './screens/SettingsScreen.js';
 import { AuthScreen } from './screens/AuthScreen.js';
@@ -48,8 +47,6 @@ async function boot(): Promise<void> {
   const profileScreen           = new ProfileScreen(router);
   const menuScreen              = new MenuScreen(router);
   const gameScreen              = new GameScreen(router);
-  const tournamentScreen        = new TournamentScreen(router);
-  const bracketScreen           = new TournamentBracketScreen(router);
   const tournamentOnlineScreen  = new TournamentOnlineScreen(router);
   const settingsScreen          = new SettingsScreen(router);
   const chatScreen              = new ChatScreen(router);
@@ -105,14 +102,7 @@ async function boot(): Promise<void> {
       }
       show(gameScreen);
     }))
-    .register('/tournament', () => requireAuth(() => show(tournamentScreen)))
-    .register('/tournament/bracket', () => requireAuth(() => {
-      if (!state.get('tournament').started) {
-        router.navigate('/tournament');
-        return;
-      }
-      show(bracketScreen);
-    }))
+    .register('/tournament', () => requireAuth(() => router.navigate('/tournament/online')))
     .register('/tournament/online', () => requireAuth(() => show(tournamentOnlineScreen)))
     .register('/settings', () => requireAuth(() => show(settingsScreen)))
     .register('/profile',  () => requireAuth(() => show(chatScreen)))

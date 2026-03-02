@@ -265,7 +265,7 @@ export class TournamentOnlineScreen {
     const btnRow = document.createElement('div');
     btnRow.className = 'flex gap-4';
 
-    const cancelBtn = this._makeSecondaryBtn('CANCEL', () => this.router.navigate('/tournament'));
+    const cancelBtn = this._makeSecondaryBtn('CANCEL', () => this.router.navigate('/menu'));
     const createBtn = this._makePrimaryBtn('CREATE TOURNAMENT', async () => {
       const name = nameInput.value.trim();
       if (name.length < 2) {
@@ -415,7 +415,7 @@ export class TournamentOnlineScreen {
     if (isCreator) {
       const leaveBtn = this._makeSecondaryBtn('CANCEL', () => {
         state.set('onlineTournament', null);
-        this.router.navigate('/tournament');
+        this.router.navigate('/menu');
       });
 
       const canStart = t.participants.length >= 2;

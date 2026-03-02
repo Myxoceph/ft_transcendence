@@ -1,7 +1,6 @@
 import { Router } from '../core/Router.js';
 import { state } from '../core/StateManager.js';
 import { Scoreboard } from '../components/Scoreboard.js';
-import { Modal } from '../components/Modal.js';
 import { Button } from '../components/Button.js';
 import { getToken } from '../utils/api.js';
 import { ChatService } from '../utils/ChatService.js';
@@ -51,16 +50,8 @@ export class GameScreen {
     ].join(' ');
 
     this.scoreboard = new Scoreboard();
-    const score = state.get('score');
     const mode = state.get('gameMode');
-    const match = state.getCurrentMatch();
-
-    if (mode === 'tournament' && match) {
-      this.scoreboard.setLabel(this.buildRoundLabel());
-      state.resetScore(match.player1 ?? 'P1', match.player2 ?? 'P2');
-    } else {
-      state.resetScore();
-    }
+    state.resetScore();
 
     this.element.appendChild(this.scoreboard.render());
 
@@ -383,64 +374,16 @@ export class GameScreen {
   }
 
   showVictoryScreen(winner: string): void {
-    const mode = state.get('gameMode');
-
     this.victoryOverlay?.remove();
     const tournamentMatch = state.get('tournamentMatch');
-    this.victoryOverlay = this.buildVictoryOverlay(winner, mode === 'tournament', !!tournamentMatch);
+    this.victoryOverlay = this.buildVictoryOverlay(winner, !!tournamentMatch);
     const container = this.element.querySelector('#game-container');
     if (container) container.appendChild(this.victoryOverlay);
-
-    if (mode === 'tournament') {
-      const finished = state.recordMatchWinner(winner);
-      if (finished) {
-        setTimeout(() => this.showChampionScreen(winner), 1500);
-      }
-    }
 
     // Clear tournament match context — the result has been recorded server-side via GameRoom callback
     if (tournamentMatch) {
       state.set('tournamentMatch', null);
     }
-  }
-
-  private showChampionScreen(champion: string): void {
-    const modal = new Modal({
-      title: '🏆 TOURNAMENT CHAMPION',
-      content: this.buildChampionContent(champion),
-      closeable: false,
-      actions: [
-        {
-          label: 'NEW TOURNAMENT',
-          variant: 'secondary',
-          onClick: () => {
-            modal.close();
-            state.resetTournament();
-            this.router.navigate('/tournament');
-          },
-        },
-        {
-          label: 'MAIN MENU',
-          variant: 'primary',
-          onClick: () => {
-            modal.close();
-            state.resetTournament();
-            this.router.navigate('/menu');
-          },
-        },
-      ],
-    });
-    modal.open();
-  }
-
-  private buildRoundLabel(): string {
-    const t = state.get('tournament');
-    const total = t.matches.length;
-    const r = t.currentRound;
-    if (total - r === 1) return 'FINAL';
-    if (total - r === 2) return 'SEMI-FINAL';
-    if (total - r === 3) return 'QUARTER-FINAL';
-    return `ROUND ${r + 1}`;
   }
 
   private buildPauseOverlay(): HTMLDivElement {
@@ -485,7 +428,7 @@ export class GameScreen {
     return overlay;
   }
 
-  private buildVictoryOverlay(winner: string, isTournament: boolean, isTournamentOnline = false): HTMLDivElement {
+  private buildVictoryOverlay(winner: string, isTournamentOnline = false): HTMLDivElement {
     const overlay = document.createElement('div');
     overlay.className = [
       'absolute', 'inset-0',
@@ -521,21 +464,6 @@ export class GameScreen {
         variant: 'primary',
       });
       overlay.appendChild(backBtn.render());
-    } else if (isTournament) {
-      const nextBtn = new Button({
-        text: 'NEXT MATCH →',
-        onClick: () => {
-          overlay.remove();
-          state.set('isPaused', false);
-          const match = state.getCurrentMatch();
-          if (match) {
-            state.resetScore(match.player1 ?? 'P1', match.player2 ?? 'P2');
-            this.router.navigate('/tournament/bracket');
-          }
-        },
-        variant: 'primary',
-      });
-      overlay.appendChild(nextBtn.render());
     } else {
       if (!this.wasInviteGame) {
         const rematchBtn = new Button({
@@ -594,53 +522,6 @@ export class GameScreen {
     }
 
     return overlay;
-  }
-
-  private buildChampionContent(champion: string): HTMLElement {
-    const wrap = document.createElement('div');
-    wrap.className = 'text-center';
-
-    const crown = document.createElement('div');
-    crown.className = 'text-6xl mb-4';
-    crown.textContent = '🏆';
-    wrap.appendChild(crown);
-
-    const name = document.createElement('div');
-    name.className = 'font-pixel text-lg text-yellow-300 tracking-widest mb-4';
-    name.textContent = champion.toUpperCase();
-    wrap.appendChild(name);
-
-    const msg = document.createElement('p');
-    msg.className = 'font-mono text-sm text-purple-300';
-    msg.textContent = 'congratulations, champion!';
-    wrap.appendChild(msg);
-
-    const t = state.get('tournament');
-    if (t.players.length > 0) {
-      const table = document.createElement('table');
-      table.className = 'mt-6 w-full font-mono text-xs text-purple-300 border-collapse';
-      table.innerHTML = `
-        <thead>
-          <tr class="border-b border-purple-700">
-            <th class="text-left py-1 px-2 text-purple-500">PLAYER</th>
-            <th class="py-1 px-2 text-purple-500">W</th>
-            <th class="py-1 px-2 text-purple-500">L</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${t.players.map(p => `
-            <tr class="border-b border-purple-800/40 ${p.alias === champion ? 'text-yellow-300' : ''}">
-              <td class="text-left py-1 px-2">${p.alias}</td>
-              <td class="text-center py-1 px-2">${p.wins}</td>
-              <td class="text-center py-1 px-2">${p.losses}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      `;
-      wrap.appendChild(table);
-    }
-
-    return wrap;
   }
 
   private buildControlsBar(): HTMLDivElement {

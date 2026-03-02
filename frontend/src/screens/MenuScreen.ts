@@ -5,7 +5,7 @@ import { animLoop } from '../utils/dom.js';
 import { clearToken, BASE_URL, apiGetUnreadCount } from '../utils/api.js';
 import { i18n } from '../core/i18n.js';
 
-const MENU_ROUTES = ['/game', '/tournament', '/settings', '/game/online', '/profile'] as const;
+const MENU_ROUTES = ['/game', '/tournament/online', '/settings', '/game/online', '/profile'] as const;
 type MenuRoute = typeof MENU_ROUTES[number];
 
 export class MenuScreen {
@@ -62,7 +62,7 @@ export class MenuScreen {
 
     const MENU_OPTIONS_I18N = [
       { shortcut: '[1]', labelKey: 'menu_local',      route: '/game' },
-      { shortcut: '[2]', labelKey: 'menu_tournament', route: '/tournament' },
+      { shortcut: '[2]', labelKey: 'menu_tournament', route: '/tournament/online' },
       { shortcut: '[3]', labelKey: 'menu_settings',   route: '/settings' },
       { shortcut: '[4]', labelKey: 'menu_online',     route: '/game/online' },
       { shortcut: '[5]', labelKey: 'menu_chat',       route: '/profile' },
