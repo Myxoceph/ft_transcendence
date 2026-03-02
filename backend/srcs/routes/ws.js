@@ -11,6 +11,8 @@ import {
 	createTournament as dbCreateTournament,
 	startTournament as dbStartTournament,
 	finishTournament as dbFinishTournament,
+	joinTournament as dbJoinTournament,
+	updateParticipantPlacement,
 } from '../db/tournaments.js';
 
 const connectedUsers     = new Map();
@@ -511,6 +513,9 @@ function handleTournamentCreate(userId, name, size) {
 	const manager    = new TournamentManager(tid, name.trim(), size, userId, username);
 	activeTournaments.set(tid, manager);
 
+	// Persist creator as DB participant
+	try { dbJoinTournament(tid, userId); } catch (e) { console.error('DB joinTournament (creator):', e); }
+
 	socket.send(JSON.stringify({ type: 'tournament_created', tournament: manager.toPublicJSON() }));
 	console.log(`Tournament ${tid} "${name.trim()}" created by ${username} (size: ${size})`);
 }
@@ -585,6 +590,9 @@ function handleTournamentInviteAccept(userId, tournamentId, fromId) {
 	const userInfo = getUserById(userId);
 	const username = userInfo?.username ?? `Player_${userId}`;
 	manager.addParticipant(userId, username);
+
+	// Persist joiner as DB participant
+	try { dbJoinTournament(Number(tournamentId), userId); } catch (e) { console.error('DB joinTournament (accept):', e); }
 
 	// Confirm acceptance to the joiner and send them the lobby to navigate to
 	socket?.send(JSON.stringify({ type: 'tournament_invite_accepted_self', tournament: manager.toPublicJSON() }));
@@ -697,6 +705,21 @@ function handleTournamentMatchResult(tournamentId, matchId, result) {
 
 	manager.recordMatchResult(matchId, result.winnerId);
 
+	// ── Persist placement for the loser of this match ──────────────────────
+	try {
+		const loserId   = result.player1Id === result.winnerId ? result.player2Id : result.player1Id;
+		const totalRounds = manager.bracket.length;
+		let matchRound  = 0;
+		for (const round of manager.bracket) {
+			const found = round.find(m => m.id === matchId);
+			if (found) { matchRound = found.round; break; }
+		}
+		const distFromFinal = totalRounds - 1 - matchRound;
+		// dist 0 = final loser → 2nd; dist 1 = semi-final loser → 3rd; etc.
+		const loserPlacement = distFromFinal === 0 ? 2 : 2 ** distFromFinal + 1;
+		updateParticipantPlacement(tournamentId, loserId, loserPlacement);
+	} catch (e) { console.error('Failed to record loser placement:', e); }
+
 	broadcastToTournament(manager, {
 		type:       'tournament_bracket_update',
 		tournament: manager.toPublicJSON(),
@@ -711,6 +734,7 @@ function handleTournamentMatchResult(tournamentId, matchId, result) {
 			championUsername:  manager.participants.get(champion)?.username ?? 'Unknown',
 		});
 		try { dbFinishTournament(manager.id, champion); } catch (e) { console.error('DB finishTournament:', e); }
+		try { updateParticipantPlacement(manager.id, champion, 1); } catch (e) { console.error('DB champion placement:', e); }
 		activeTournaments.delete(tournamentId);
 		console.log(`Tournament ${tournamentId} finished — champion: ${champion}`);
 	} else {

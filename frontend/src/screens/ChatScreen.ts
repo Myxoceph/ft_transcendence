@@ -12,7 +12,7 @@ import {
 
 import { ChatService, ChatMessage, TypingEvent } from '../utils/ChatService.js';
 import type { FriendEvent, GameInviteEvent } from '../utils/ChatService.js';
-import type { Conversation, UserSummary, Friend, FriendRequest, FriendStatus, MatchHistoryEntry } from '../utils/api.js';
+import type { Conversation, UserSummary, Friend, FriendRequest, FriendStatus, MatchHistoryEntry, TournamentHistoryEntry } from '../utils/api.js';
 import { i18n } from '../core/i18n.js';
 
 import {
@@ -28,6 +28,8 @@ import {
   apiGetUserMatchHistory,
   apiGetMyStats,
   apiGetMyMatchHistory,
+  apiGetMyTournamentHistory,
+  apiGetUserTournamentHistory,
 } from '../utils/api.js';
 
 export class ChatScreen {
@@ -1096,9 +1098,10 @@ export class ChatScreen {
 
     /* ── fetch stats + match history ── */
     try {
-      const [statsRes, historyRes] = await Promise.all([
+      const [statsRes, historyRes, tourHistRes] = await Promise.all([
         apiGetMyStats(),
         apiGetMyMatchHistory(),
+        apiGetMyTournamentHistory(),
       ]);
 
       const stats = statsRes.stats;
@@ -1192,6 +1195,12 @@ export class ChatScreen {
         }
         historyCard.appendChild(histList);
         content.appendChild(historyCard);
+      }
+
+      /* ── tournament history ── */
+      const tournaments = tourHistRes.tournament_history ?? [];
+      if (tournaments.length > 0) {
+        content.appendChild(this.buildTournamentHistoryCard(tournaments));
       }
     } catch {
       statsGrid.innerHTML = '';
@@ -1353,9 +1362,10 @@ export class ChatScreen {
 
     /* ── fetch profile + stats ── */
     try {
-      const [statsRes, historyRes] = await Promise.all([
+      const [statsRes, historyRes, tourHistRes] = await Promise.all([
         apiGetUserStats(f.user_id),
         apiGetUserMatchHistory(f.user_id),
+        apiGetUserTournamentHistory(f.user_id),
       ]);
 
       const stats = statsRes.stats;
@@ -1453,6 +1463,14 @@ export class ChatScreen {
         content.insertBefore(historyCard, actions);
       }
 
+      /* ── tournament history ── */
+      const tournaments = tourHistRes.tournament_history ?? [];
+      if (tournaments.length > 0) {
+        const tourCard = this.buildTournamentHistoryCard(tournaments);
+        tourCard.classList.add('mt-0');
+        content.insertBefore(tourCard, actions);
+      }
+
     } catch {
       statsGrid.innerHTML = '';
       const errEl = document.createElement('div');
@@ -1495,6 +1513,70 @@ export class ChatScreen {
     right.append(score, resultBadge);
     row.append(left, right);
     return row;
+  }
+
+  private buildTournamentHistoryCard(tournaments: TournamentHistoryEntry[]): HTMLDivElement {
+    const card = document.createElement('div');
+    card.className = 'w-full max-w-sm bg-black/40 border border-purple-800/50 rounded-lg px-5 py-4';
+
+    const title = document.createElement('div');
+    title.className = 'font-pixel text-[10px] text-purple-500 tracking-widest uppercase mb-3 text-center';
+    title.textContent = i18n.t('friends_tournament_history');
+    card.appendChild(title);
+
+    const list = document.createElement('div');
+    list.className = 'flex flex-col gap-2 max-h-52 overflow-y-auto scrollbar-thin';
+
+    for (const t of tournaments) {
+      const row = document.createElement('div');
+      const placement = t.placement;
+
+      // Placement color/label
+      let placeColor = 'border-l-purple-900';
+      let placeLabel = 'ELIMINATED';
+      if (placement === 1)      { placeColor = 'border-l-yellow-500'; placeLabel = '🥇 1ST'; }
+      else if (placement === 2) { placeColor = 'border-l-gray-400';   placeLabel = '🥈 2ND'; }
+
+      row.className = `flex flex-col gap-0.5 px-3 py-2 border-l-2 ${placeColor} bg-purple-950/30 rounded-r`;
+
+      // Top row: name + placement badge
+      const topRow = document.createElement('div');
+      topRow.className = 'flex items-center justify-between gap-2';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'font-mono text-[10px] text-purple-200 truncate flex-1';
+      nameEl.textContent = t.tournament_name;
+
+      const placeBadge = document.createElement('span');
+      const badgeColor = placement === 1 ? 'text-yellow-400' : placement === 2 ? 'text-gray-400' : 'text-purple-700';
+      placeBadge.className = `font-pixel text-[8px] ${badgeColor} flex-shrink-0`;
+      placeBadge.textContent = placeLabel;
+
+      topRow.append(nameEl, placeBadge);
+
+      // Bottom row: date + player count
+      const botRow = document.createElement('div');
+      botRow.className = 'flex items-center justify-between gap-2';
+
+      const dateEl = document.createElement('span');
+      dateEl.className = 'font-mono text-[9px] text-purple-600';
+      const dateStr = t.finished_at
+        ? new Date(t.finished_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+        : (t.created_at ? new Date(t.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
+      dateEl.textContent = dateStr;
+
+      const sizeEl = document.createElement('span');
+      sizeEl.className = 'font-pixel text-[8px] text-purple-700';
+      sizeEl.textContent = `${t.max_players}P`;
+
+      botRow.append(dateEl, sizeEl);
+
+      row.append(topRow, botRow);
+      list.appendChild(row);
+    }
+
+    card.appendChild(list);
+    return card;
   }
 
   private resetRightPanel(): void {

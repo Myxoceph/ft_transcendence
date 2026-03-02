@@ -112,6 +112,7 @@ export interface Translations {
   friends_email:        string;
   friends_select_friend: string;
   friends_match_history: string;
+  friends_tournament_history: string;
   friends_online:        string;
   friends_tournament:    string;
 
@@ -248,6 +249,7 @@ const en: Translations = {
   friends_email:        'EMAIL',
   friends_select_friend: 'Select a friend\nto view their profile',
   friends_match_history: 'MATCH HISTORY',
+  friends_tournament_history: 'TOURNAMENT HISTORY',
   friends_online:        'ONLINE',
   friends_tournament:    'TOURNAMENT',
 
@@ -384,6 +386,7 @@ const tr: Translations = {
   friends_email:        'E-POSTA',
   friends_select_friend: 'Profilini görüntülemek için\nbir arkadaş seçin',
   friends_match_history: 'MAÇ GEÇMİŞİ',
+  friends_tournament_history: 'TURNUVA GEÇMİŞİ',
   friends_online:        'ÇEVRİMİÇİ',
   friends_tournament:    'TURNUVA',
 
@@ -520,6 +523,7 @@ const fr: Translations = {
   friends_email:        'E-MAIL',
   friends_select_friend: 'Sélectionnez un ami\npour voir son profil',
   friends_match_history: 'HISTORIQUE DES MATCHS',
+  friends_tournament_history: 'HISTORIQUE DES TOURNOIS',
   friends_online:        'EN LIGNE',
   friends_tournament:    'TOURNOI',
 

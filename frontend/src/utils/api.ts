@@ -352,6 +352,26 @@ export async function apiGetMyMatchHistory(): Promise<{ match_history: MatchHist
   return request('/me/match-history');
 }
 
+export interface TournamentHistoryEntry {
+  tournament_id: number;
+  tournament_name: string;
+  tournament_status: string;
+  created_at: string;
+  finished_at: string | null;
+  max_players: number;
+  placement: number | null;
+  winner_username: string | null;
+  winner_id: number | null;
+}
+
+export async function apiGetMyTournamentHistory(): Promise<{ tournament_history: TournamentHistoryEntry[] }> {
+  return request('/me/tournament-history');
+}
+
+export async function apiGetUserTournamentHistory(userId: number): Promise<{ tournament_history: TournamentHistoryEntry[] }> {
+  return request(`/users/${userId}/tournament-history`);
+}
+
 export interface Tournament {
   id: number;
   name: string;
