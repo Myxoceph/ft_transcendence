@@ -388,7 +388,7 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 	});
 
 	// ── WebSocket ────────────────────────────────────────────────────
-	const ws = new WebSocket(`wss://${window.location.hostname}:4000/ws?token=${token}`);
+	const ws = new WebSocket(`wss://${window.location.host}/ws?token=${token}`);
 	let inputTick: ReturnType<typeof setInterval> | null = null;
 
 	const onPlayerReady = () => {

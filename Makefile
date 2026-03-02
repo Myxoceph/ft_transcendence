@@ -35,7 +35,4 @@ logs:
 sh-web:
 	docker exec -it transcendence_app /bin/sh
 
-sh-nginx:
-	docker exec -it transcendence_nginx /bin/sh
-
-.PHONY: all setup up down clean fclean re logs sh-web sh-nginx
+.PHONY: all setup up down clean fclean re logs sh-web
