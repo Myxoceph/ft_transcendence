@@ -24,6 +24,55 @@ export interface TournamentState {
   champion: string | null;
 }
 
+// ─── Online tournament types ──────────────────────────────────────────────────
+
+export interface OnlineTournamentBracketMatch {
+  id: string;
+  round: number;
+  player1: number | null;
+  player2: number | null;
+  winner: number | null;
+  played: boolean;
+  player1Username: string | null;
+  player2Username: string | null;
+  winnerUsername: string | null;
+}
+
+export interface OnlineTournamentParticipant {
+  userId: number;
+  username: string;
+}
+
+export interface OnlineTournamentState {
+  id: number;
+  name: string;
+  size: number;
+  creatorId: number;
+  status: 'lobby' | 'active' | 'finished';
+  participants: OnlineTournamentParticipant[];
+  pendingInvites: number[];
+  bracket: OnlineTournamentBracketMatch[][] | null;
+  finished: boolean;
+  champion: number | null;
+  championUsername: string | null;
+}
+
+export interface TournamentMatchContext {
+  tournamentId: number;
+  matchId: string;
+  roomId: string;
+  opponentId: number;
+  opponentName: string;
+}
+
+export interface PendingTournamentInvite {
+  tournamentId: number;
+  fromId: number;
+  fromUsername: string;
+  tournamentName: string;
+  size: number;
+}
+
 export interface GameScore {
   player1: number;
   player2: number;
@@ -53,6 +102,9 @@ export interface AppState {
   authUser: AuthUser | null;
   unreadCount: number;
   inviteRoomId: string | null;
+  onlineTournament: OnlineTournamentState | null;
+  tournamentMatch: TournamentMatchContext | null;
+  pendingTournamentInvite: PendingTournamentInvite | null;
 }
 
 type StateListener<K extends keyof AppState> = (value: AppState[K]) => void;
@@ -94,6 +146,9 @@ export class StateManager {
     authUser: null,
     unreadCount: 0,
     inviteRoomId: null,
+    onlineTournament: null,
+    tournamentMatch: null,
+    pendingTournamentInvite: null,
   };
 
   private listeners: Map<keyof AppState, Set<StateListener<any>>> = new Map();

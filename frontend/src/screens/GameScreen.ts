@@ -380,7 +380,8 @@ export class GameScreen {
     const mode = state.get('gameMode');
 
     this.victoryOverlay?.remove();
-    this.victoryOverlay = this.buildVictoryOverlay(winner, mode === 'tournament');
+    const tournamentMatch = state.get('tournamentMatch');
+    this.victoryOverlay = this.buildVictoryOverlay(winner, mode === 'tournament', !!tournamentMatch);
     const container = this.element.querySelector('#game-container');
     if (container) container.appendChild(this.victoryOverlay);
 
@@ -389,6 +390,11 @@ export class GameScreen {
       if (finished) {
         setTimeout(() => this.showChampionScreen(winner), 1500);
       }
+    }
+
+    // Clear tournament match context — the result has been recorded server-side via GameRoom callback
+    if (tournamentMatch) {
+      state.set('tournamentMatch', null);
     }
   }
 
@@ -473,7 +479,7 @@ export class GameScreen {
     return overlay;
   }
 
-  private buildVictoryOverlay(winner: string, isTournament: boolean): HTMLDivElement {
+  private buildVictoryOverlay(winner: string, isTournament: boolean, isTournamentOnline = false): HTMLDivElement {
     const overlay = document.createElement('div');
     overlay.className = [
       'absolute', 'inset-0',
@@ -497,7 +503,19 @@ export class GameScreen {
     winnerText.textContent = `${winner.toUpperCase()} WINS!`;
     overlay.appendChild(winnerText);
 
-    if (isTournament) {
+    if (isTournamentOnline) {
+      // Online tournament: no rematch, just return to bracket
+      const backBtn = new Button({
+        text: 'BACK TO TOURNAMENT →',
+        onClick: () => {
+          overlay.remove();
+          state.set('isPaused', false);
+          this.router.navigate('/tournament/online');
+        },
+        variant: 'primary',
+      });
+      overlay.appendChild(backBtn.render());
+    } else if (isTournament) {
       const nextBtn = new Button({
         text: 'NEXT MATCH →',
         onClick: () => {

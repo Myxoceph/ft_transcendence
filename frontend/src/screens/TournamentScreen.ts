@@ -76,6 +76,23 @@ export class TournamentScreen {
     btnRow.appendChild(this.startBtn.render());
     wrap.appendChild(btnRow);
 
+    const onlineDivider = document.createElement('div');
+    onlineDivider.className = 'flex items-center gap-3 mt-2';
+    onlineDivider.innerHTML = `
+      <div class="flex-1 h-px bg-purple-900"></div>
+      <span class="font-pixel text-purple-800 text-[8px]">OR</span>
+      <div class="flex-1 h-px bg-purple-900"></div>
+    `;
+    wrap.appendChild(onlineDivider);
+
+    const onlineBtn = new Button({
+      text: '🌐 ONLINE TOURNAMENT',
+      onClick: () => this.router.navigate('/tournament/online'),
+      variant: 'secondary',
+      fullWidth: true,
+    });
+    wrap.appendChild(onlineBtn.render());
+
     this.element.appendChild(wrap);
     container.appendChild(this.element);
 

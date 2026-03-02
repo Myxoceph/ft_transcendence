@@ -38,7 +38,90 @@ export interface GameInviteDeclinedEvent {
   from_username: string;
 }
 
-type ChatEventType = 'connected' | 'disconnected' | 'message' | 'typing' | 'error' | 'friend:online' | 'friend:offline' | 'friend:request' | 'friend:accepted' | 'game_invite' | 'game_invite_start' | 'game_invite_declined' | 'pong_leave' | 'pong_rematch_request';
+// ─── Tournament event interfaces ────────────────────────────────────────────
+
+import type { OnlineTournamentState, TournamentMatchContext } from '../core/StateManager.js';
+
+export interface TournamentCreatedEvent {
+  type: 'tournament_created';
+  tournament: OnlineTournamentState;
+}
+
+export interface TournamentInviteEvent {
+  type: 'tournament_invite';
+  tournamentId: number;
+  fromId: number;
+  fromUsername: string;
+  tournamentName: string;
+  size: number;
+  currentCount: number;
+}
+
+export interface TournamentInviteAcceptedSelfEvent {
+  type: 'tournament_invite_accepted_self';
+  tournament: OnlineTournamentState;
+}
+
+export interface TournamentInviteDeclinedEvent {
+  type: 'tournament_invite_declined';
+  tournamentId: number;
+  userId: number;
+  username: string;
+  tournament: OnlineTournamentState;
+}
+
+export interface TournamentLobbyUpdateEvent {
+  type: 'tournament_lobby_update';
+  tournament: OnlineTournamentState;
+}
+
+export interface TournamentStartedEvent {
+  type: 'tournament_started';
+  tournament: OnlineTournamentState;
+}
+
+export interface TournamentMatchReadyEvent {
+  type: 'tournament_match_ready';
+  tournamentId: number;
+  matchId: string;
+  roomId: string;
+  opponentId: number;
+  opponentName: string;
+}
+
+export interface TournamentBracketUpdateEvent {
+  type: 'tournament_bracket_update';
+  tournament: OnlineTournamentState;
+}
+
+export interface TournamentFinishedEvent {
+  type: 'tournament_finished';
+  tournamentId: number;
+  champion: number;
+  championUsername: string;
+}
+
+export interface TournamentCancelledEvent {
+  type: 'tournament_cancelled';
+  tournamentId: number;
+  reason: string;
+}
+
+type ChatEventType = 'connected' | 'disconnected' | 'message' | 'typing' | 'error'
+  | 'friend:online' | 'friend:offline' | 'friend:request' | 'friend:accepted'
+  | 'game_invite' | 'game_invite_start' | 'game_invite_declined'
+  | 'pong_leave' | 'pong_rematch_request'
+  | 'tournament_created'
+  | 'tournament_invite'
+  | 'tournament_invite_accepted_self'
+  | 'tournament_invite_declined'
+  | 'tournament_lobby_update'
+  | 'tournament_started'
+  | 'tournament_match_ready'
+  | 'tournament_bracket_update'
+  | 'tournament_finished'
+  | 'tournament_cancelled'
+  | 'tournament_error';
 type ChatListener<T = unknown> = (payload: T) => void;
 
 class ChatServiceClass {
@@ -87,6 +170,18 @@ class ChatServiceClass {
         if (data.type === 'game_invite_error')    this.emit('error', (data as any).message as string);
         if (data.type === 'pong_leave')             this.emit('pong_leave', data);
         if (data.type === 'pong_rematch_request')   this.emit('pong_rematch_request', data);
+        // Tournament events
+        if (data.type === 'tournament_created')                this.emit('tournament_created', data);
+        if (data.type === 'tournament_invite')                 this.emit('tournament_invite', data);
+        if (data.type === 'tournament_invite_accepted_self')   this.emit('tournament_invite_accepted_self', data);
+        if (data.type === 'tournament_invite_declined')        this.emit('tournament_invite_declined', data);
+        if (data.type === 'tournament_lobby_update')           this.emit('tournament_lobby_update', data);
+        if (data.type === 'tournament_started')                this.emit('tournament_started', data);
+        if (data.type === 'tournament_match_ready')            this.emit('tournament_match_ready', data);
+        if (data.type === 'tournament_bracket_update')         this.emit('tournament_bracket_update', data);
+        if (data.type === 'tournament_finished')               this.emit('tournament_finished', data);
+        if (data.type === 'tournament_cancelled')              this.emit('tournament_cancelled', data);
+        if (data.type === 'tournament_error')                  this.emit('tournament_error', (data as any).message);
         if (data.error)                     this.emit('error',   data.error as string);
       } catch {}
     };
@@ -145,6 +240,32 @@ class ChatServiceClass {
 
   sendPongRematchRequest(toId: number): void {
     this._send({ type: 'pong_rematch_request', to_id: toId });
+  }
+
+  // ─── Tournament methods ──────────────────────────────────────────────
+
+  sendTournamentCreate(name: string, size: number): void {
+    this._send({ type: 'tournament_create', name, size });
+  }
+
+  sendTournamentInvite(tournamentId: number, toId: number): void {
+    this._send({ type: 'tournament_invite', tournamentId, toId });
+  }
+
+  sendTournamentInviteAccept(tournamentId: number, fromId: number): void {
+    this._send({ type: 'tournament_invite_accept', tournamentId, fromId });
+  }
+
+  sendTournamentInviteDecline(tournamentId: number, fromId: number): void {
+    this._send({ type: 'tournament_invite_decline', tournamentId, fromId });
+  }
+
+  sendTournamentStart(tournamentId: number): void {
+    this._send({ type: 'tournament_start', tournamentId });
+  }
+
+  sendTournamentJoinMatch(tournamentId: number, matchId: string, roomId: string): void {
+    this._send({ type: 'tournament_join_match', tournamentId, matchId, roomId });
   }
 
   private _send(data: object): void {

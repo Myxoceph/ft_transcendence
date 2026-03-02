@@ -3,13 +3,14 @@ import { state } from './core/StateManager.js';
 import { MenuScreen } from './screens/MenuScreen.js';
 import { GameScreen } from './screens/GameScreen.js';
 import { TournamentScreen, TournamentBracketScreen } from './screens/TournamentScreen.js';
+import { TournamentOnlineScreen } from './screens/TournamentOnlineScreen.js';
 import { SettingsScreen } from './screens/SettingsScreen.js';
 import { AuthScreen } from './screens/AuthScreen.js';
 import { ProfileScreen } from './screens/ProfileScreen.js';
 import { ChatScreen } from './screens/ChatScreen.js';
 import { isLoggedIn, apiGetMe, clearToken, apiGetUnreadCount } from './utils/api.js';
 import { ChatService } from './utils/ChatService.js';
-import type { GameInviteEvent, GameInviteStartEvent, GameInviteDeclinedEvent } from './utils/ChatService.js';
+import type { GameInviteEvent, GameInviteStartEvent, GameInviteDeclinedEvent, TournamentInviteEvent, TournamentMatchReadyEvent } from './utils/ChatService.js';
 import { i18n } from './core/i18n.js';
 import type { Locale } from './core/i18n.js';
 
@@ -43,14 +44,15 @@ async function boot(): Promise<void> {
 
   const router = new Router();
 
-  const authScreen        = new AuthScreen(router);
-  const profileScreen     = new ProfileScreen(router);
-  const menuScreen        = new MenuScreen(router);
-  const gameScreen        = new GameScreen(router);
-  const tournamentScreen  = new TournamentScreen(router);
-  const bracketScreen     = new TournamentBracketScreen(router);
-  const settingsScreen    = new SettingsScreen(router);
-  const chatScreen        = new ChatScreen(router);
+  const authScreen              = new AuthScreen(router);
+  const profileScreen           = new ProfileScreen(router);
+  const menuScreen              = new MenuScreen(router);
+  const gameScreen              = new GameScreen(router);
+  const tournamentScreen        = new TournamentScreen(router);
+  const bracketScreen           = new TournamentBracketScreen(router);
+  const tournamentOnlineScreen  = new TournamentOnlineScreen(router);
+  const settingsScreen          = new SettingsScreen(router);
+  const chatScreen              = new ChatScreen(router);
 
   let activeUnmount: (() => void) | null = null;
 
@@ -111,6 +113,7 @@ async function boot(): Promise<void> {
       }
       show(bracketScreen);
     }))
+    .register('/tournament/online', () => requireAuth(() => show(tournamentOnlineScreen)))
     .register('/settings', () => requireAuth(() => show(settingsScreen)))
     .register('/profile',  () => requireAuth(() => show(chatScreen)))
     .onNotFound(() => {
@@ -158,6 +161,61 @@ async function boot(): Promise<void> {
 
     ChatService.on('pong_rematch_request', () => {
       window.dispatchEvent(new CustomEvent('pong:online:rematchRequested'));
+    });
+
+    // ─── Tournament ──────────────────────────────────────────────────────────
+
+    ChatService.on<TournamentInviteEvent>('tournament_invite', (data) => {
+      state.set('pendingTournamentInvite', {
+        tournamentId:   data.tournamentId,
+        fromId:         data.fromId,
+        fromUsername:   data.fromUsername,
+        tournamentName: data.tournamentName,
+        size:           data.size,
+      });
+      showTournamentInviteToast(data);
+    });
+
+    ChatService.on<TournamentMatchReadyEvent>('tournament_match_ready', (data) => {
+      // Store context so GameScreen knows this is a tournament match
+      state.set('tournamentMatch', {
+        tournamentId: data.tournamentId,
+        matchId:      data.matchId,
+        roomId:       data.roomId,
+        opponentId:   data.opponentId,
+        opponentName: data.opponentName,
+      });
+      // If we're viewing the bracket screen the screen handles this via its own listener.
+      // If we're in the middle of a game already, the screen needs to handle it.
+      // If we're elsewhere, navigate to the tournament bracket.
+      if (router.getCurrentPath() !== '/tournament/online') {
+        router.navigate('/tournament/online');
+      }
+    });
+
+    // Keep onlineTournament state fresh globally — bracket updates can arrive while on /game
+    ChatService.on('tournament_bracket_update', (data: any) => {
+      state.set('onlineTournament', (data as any).tournament);
+    });
+
+    ChatService.on('tournament_finished', (data: any) => {
+      const t = state.get('onlineTournament');
+      if (t) state.set('onlineTournament', { ...t, finished: true, champion: (data as any).champion, championUsername: (data as any).championUsername, status: 'finished' });
+    });
+
+    // When tournament starts and we are NOT already on the bracket screen, navigate there.
+    ChatService.on('tournament_started', () => {
+      if (router.getCurrentPath() !== '/tournament/online') {
+        router.navigate('/tournament/online');
+      }
+    });
+
+    // After accepting an invite, navigate to the lobby (if not already there)
+    ChatService.on('tournament_invite_accepted_self', (data: any) => {
+      state.set('onlineTournament', (data as any).tournament);
+      if (router.getCurrentPath() !== '/tournament/online') {
+        router.navigate('/tournament/online');
+      }
     });
   }
 
@@ -292,6 +350,93 @@ function showDeclineToast(fromUsername: string): void {
   toast.textContent = `${fromUsername.toUpperCase()} DECLINED YOUR INVITE`;
   document.body.appendChild(toast);
   setTimeout(() => toast.remove(), 3000);
+}
+
+let _tournamentInviteToast: HTMLDivElement | null = null;
+let _tournamentInviteTimer: ReturnType<typeof setTimeout> | null = null;
+
+function dismissTournamentInviteToast(): void {
+  if (_tournamentInviteTimer) { clearTimeout(_tournamentInviteTimer); _tournamentInviteTimer = null; }
+  _tournamentInviteToast?.remove();
+  _tournamentInviteToast = null;
+}
+
+function showTournamentInviteToast(data: import('./utils/ChatService.js').TournamentInviteEvent): void {
+  dismissTournamentInviteToast();
+
+  const toast = document.createElement('div');
+  toast.className = [
+    'fixed bottom-24 right-6 z-[9999]',
+    'flex flex-col gap-3',
+    'bg-[#1a0d2e] border-4 border-purple-500',
+    'shadow-[0_0_30px_rgba(147,51,234,0.6)]',
+    'p-4 w-72',
+  ].join(' ');
+
+  const header = document.createElement('div');
+  header.className = 'font-pixel text-[8px] text-purple-500 tracking-widest uppercase mb-1';
+  header.textContent = '🏆 TOURNAMENT INVITE';
+  toast.appendChild(header);
+
+  const msg = document.createElement('div');
+  msg.className = 'font-pixel text-[10px] text-purple-200 tracking-wide';
+  msg.textContent = `${data.fromUsername.toUpperCase()} INVITES YOU TO "${data.tournamentName.toUpperCase()}" (${data.size}P)`;
+  toast.appendChild(msg);
+
+  const btnRow = document.createElement('div');
+  btnRow.className = 'flex gap-2 mt-1';
+
+  const acceptBtn = document.createElement('button');
+  acceptBtn.className = [
+    'flex-1 py-2 font-pixel text-[8px]',
+    'bg-purple-700 border-2 border-purple-400',
+    'text-purple-100 hover:bg-purple-600',
+    'transition-colors focus:outline-none cursor-pointer',
+  ].join(' ');
+  acceptBtn.textContent = 'ACCEPT';
+  acceptBtn.addEventListener('click', () => {
+    ChatService.sendTournamentInviteAccept(data.tournamentId, data.fromId);
+    state.set('pendingTournamentInvite', null);
+    dismissTournamentInviteToast();
+    // Screen will receive tournament_invite_accepted_self and navigate
+  });
+
+  const declineBtn = document.createElement('button');
+  declineBtn.className = [
+    'flex-1 py-2 font-pixel text-[8px]',
+    'bg-transparent border-2 border-purple-800',
+    'text-purple-600 hover:border-purple-600 hover:text-purple-400',
+    'transition-colors focus:outline-none cursor-pointer',
+  ].join(' ');
+  declineBtn.textContent = 'DECLINE';
+  declineBtn.addEventListener('click', () => {
+    ChatService.sendTournamentInviteDecline(data.tournamentId, data.fromId);
+    state.set('pendingTournamentInvite', null);
+    dismissTournamentInviteToast();
+  });
+
+  btnRow.append(acceptBtn, declineBtn);
+  toast.appendChild(btnRow);
+
+  const progress = document.createElement('div');
+  progress.className = 'h-0.5 bg-purple-800 mt-1 overflow-hidden';
+  const bar = document.createElement('div');
+  bar.className = 'h-full bg-purple-500';
+  bar.style.width = '100%';
+  bar.style.transition = 'width 30s linear';
+  progress.appendChild(bar);
+  toast.appendChild(progress);
+
+  document.body.appendChild(toast);
+  _tournamentInviteToast = toast;
+
+  requestAnimationFrame(() => { bar.style.width = '0%'; });
+
+  _tournamentInviteTimer = setTimeout(() => {
+    ChatService.sendTournamentInviteDecline(data.tournamentId, data.fromId);
+    state.set('pendingTournamentInvite', null);
+    dismissTournamentInviteToast();
+  }, 30000);
 }
 
 if (document.readyState === 'loading') {
