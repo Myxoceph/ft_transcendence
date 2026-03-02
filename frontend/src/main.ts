@@ -203,6 +203,35 @@ async function boot(): Promise<void> {
       if (t) state.set('onlineTournament', { ...t, finished: true, champion: (data as any).champion, championUsername: (data as any).championUsername, status: 'finished' });
     });
 
+    // Same events forwarded from the game WS while inside /game
+    window.addEventListener('pong:ws:tournament_bracket_update', (e: Event) => {
+      const data = (e as CustomEvent).detail;
+      state.set('onlineTournament', data.tournament);
+    });
+
+    window.addEventListener('pong:ws:tournament_finished', (e: Event) => {
+      const data = (e as CustomEvent).detail;
+      const t = state.get('onlineTournament');
+      if (t) state.set('onlineTournament', { ...t, finished: true, champion: data.champion, championUsername: data.championUsername, status: 'finished' });
+      // Show champion toast so the player knows immediately, even while on /game
+      showTournamentChampionToast(data.championUsername);
+    });
+
+    window.addEventListener('pong:ws:tournament_match_ready', (e: Event) => {
+      const data = (e as CustomEvent).detail;
+      state.set('tournamentMatch', {
+        tournamentId: data.tournamentId,
+        matchId:      data.matchId,
+        roomId:       data.roomId,
+        opponentId:   data.opponentId,
+        opponentName: data.opponentName,
+      });
+    });
+
+    window.addEventListener('pong:ws:tournament_cancelled', () => {
+      state.set('onlineTournament', null);
+    });
+
     // When tournament starts and we are NOT already on the bracket screen, navigate there.
     ChatService.on('tournament_started', () => {
       if (router.getCurrentPath() !== '/tournament/online') {
@@ -350,6 +379,28 @@ function showDeclineToast(fromUsername: string): void {
   toast.textContent = `${fromUsername.toUpperCase()} DECLINED YOUR INVITE`;
   document.body.appendChild(toast);
   setTimeout(() => toast.remove(), 3000);
+}
+
+function showTournamentChampionToast(championUsername: string): void {
+  const existing = document.getElementById('tournament-champion-toast');
+  existing?.remove();
+
+  const toast = document.createElement('div');
+  toast.id = 'tournament-champion-toast';
+  toast.className = [
+    'fixed top-6 left-1/2 -translate-x-1/2 z-[9999]',
+    'bg-[#1a0d2e] border-4 border-yellow-500',
+    'shadow-[0_0_40px_rgba(234,179,8,0.6)]',
+    'p-4 flex flex-col items-center gap-2',
+  ].join(' ');
+  toast.innerHTML = `
+    <div class="text-2xl">🏆</div>
+    <div class="font-pixel text-[8px] text-yellow-400 tracking-widest uppercase">Tournament Champion</div>
+    <div class="font-pixel text-sm text-yellow-200 tracking-widest uppercase">${championUsername}</div>
+    <div class="font-pixel text-[7px] text-yellow-700 tracking-widest">Return to tournament to see results</div>
+  `;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 8000);
 }
 
 let _tournamentInviteToast: HTMLDivElement | null = null;

@@ -89,6 +89,38 @@ export class TournamentOnlineScreen {
 
   // ─── Listener lifecycle ──────────────────────────────────────────────────
 
+  private _onWsBracketUpdate = (e: Event): void => {
+    const data = (e as CustomEvent).detail;
+    state.set('onlineTournament', data.tournament);
+    if (this.phase === 'bracket') this._render();
+  };
+
+  private _onWsFinished = (e: Event): void => {
+    const data = (e as CustomEvent).detail;
+    const existing = state.get('onlineTournament');
+    if (existing) {
+      state.set('onlineTournament', {
+        ...existing,
+        ...data.tournament,
+        finished: true,
+        championUsername: data.championUsername,
+      });
+    }
+    if (this.phase === 'bracket') this._render();
+  };
+
+  private _onWsMatchReady = (e: Event): void => {
+    const data = (e as CustomEvent).detail;
+    this._pendingMatchReady = data;
+    if (this.phase === 'bracket') this._render();
+  };
+
+  private _onWsCancelled = (): void => {
+    state.set('onlineTournament', null);
+    this.phase = 'create';
+    this._render();
+  };
+
   private _attachListeners(): void {
     this._unsubCreated = ChatService.on<TournamentCreatedEvent>('tournament_created', (data) => {
       state.set('onlineTournament', data.tournament);
@@ -136,6 +168,12 @@ export class TournamentOnlineScreen {
     this._unsubError = ChatService.on<string>('tournament_error', (msg) => {
       this._showError(msg);
     });
+
+    // Game-WS forwarded events (fired when the user is in-game)
+    window.addEventListener('pong:ws:tournament_bracket_update', this._onWsBracketUpdate);
+    window.addEventListener('pong:ws:tournament_finished',       this._onWsFinished);
+    window.addEventListener('pong:ws:tournament_match_ready',    this._onWsMatchReady);
+    window.addEventListener('pong:ws:tournament_cancelled',      this._onWsCancelled);
   }
 
   private _detachListeners(): void {
@@ -148,6 +186,11 @@ export class TournamentOnlineScreen {
     this._unsubFinished?.();      this._unsubFinished = null;
     this._unsubCancelled?.();     this._unsubCancelled = null;
     this._unsubError?.();         this._unsubError = null;
+
+    window.removeEventListener('pong:ws:tournament_bracket_update', this._onWsBracketUpdate);
+    window.removeEventListener('pong:ws:tournament_finished',       this._onWsFinished);
+    window.removeEventListener('pong:ws:tournament_match_ready',    this._onWsMatchReady);
+    window.removeEventListener('pong:ws:tournament_cancelled',      this._onWsCancelled);
   }
 
   // ─── Rendering dispatch ──────────────────────────────────────────────────
@@ -242,59 +285,108 @@ export class TournamentOnlineScreen {
 
     const wrap = this._makeWrap();
 
-    wrap.appendChild(this._makeHeader(
-      t.name.toUpperCase(),
-      `Waiting for players — ${t.participants.length} / ${t.size} joined`
-    ));
+    // ── Header + ID badge ───
+    const headerWrap = document.createElement('div');
+    headerWrap.className = 'border-b-4 border-purple-700 pb-4 flex items-start justify-between gap-4';
 
-    // Participants list
-    const partCard = document.createElement('div');
-    partCard.className = 'border-4 border-purple-700 bg-[#120820] p-4 flex flex-col gap-2';
+    const headerText = document.createElement('div');
+    const h1 = document.createElement('h1');
+    h1.className = 'font-pixel text-sm text-purple-200 tracking-widest uppercase';
+    h1.textContent = t.name.toUpperCase();
+    const sub = document.createElement('p');
+    sub.className = 'font-mono text-xs text-purple-600 mt-2';
+    sub.textContent = `Waiting for players — ${t.participants.length} / ${t.size} joined`;
+    headerText.append(h1, sub);
 
-    const partTitle = document.createElement('div');
-    partTitle.className = 'font-pixel text-[8px] text-purple-500 tracking-widest mb-1';
-    partTitle.textContent = 'PARTICIPANTS';
-    partCard.appendChild(partTitle);
+    const idBadge = document.createElement('div');
+    idBadge.className = [
+      'flex-shrink-0 border-2 border-purple-700 bg-[#0e0618]',
+      'px-3 py-2 flex flex-col items-center gap-0.5',
+    ].join(' ');
+    const idLabel = document.createElement('div');
+    idLabel.className = 'font-pixel text-[6px] text-purple-600 tracking-widest';
+    idLabel.textContent = 'TOURNAMENT ID';
+    const idValue = document.createElement('div');
+    idValue.className = 'font-pixel text-[10px] text-purple-300 tracking-widest';
+    idValue.textContent = `#${t.id}`;
+    idBadge.append(idLabel, idValue);
 
+    headerWrap.append(headerText, idBadge);
+    wrap.appendChild(headerWrap);
+
+    // ── Slot grid ───────────────────────────────────────────────────────────
+    const slotsCard = document.createElement('div');
+    slotsCard.className = 'border-4 border-purple-700 bg-[#120820] p-4 flex flex-col gap-3';
+
+    const slotsTitle = document.createElement('div');
+    slotsTitle.className = 'font-pixel text-[8px] text-purple-500 tracking-widest';
+    slotsTitle.textContent = `PLAYERS  [ ${t.participants.length} / ${t.size} ]`;
+    slotsCard.appendChild(slotsTitle);
+
+    const grid = document.createElement('div');
+    grid.className = 'grid grid-cols-2 gap-2';
+
+    // Filled slots
     t.participants.forEach(p => {
-      const row = document.createElement('div');
-      row.className = 'flex items-center gap-3';
+      const tile = document.createElement('div');
+      const isHost = p.userId === t.creatorId;
+      const isMe   = p.userId === me?.id;
+      tile.className = [
+        'flex items-center gap-2 px-3 py-2',
+        'border-2',
+        isHost ? 'border-yellow-600 bg-yellow-900/15' : 'border-purple-700 bg-purple-900/20',
+      ].join(' ');
+
       const dot = document.createElement('span');
       dot.className = 'w-2 h-2 rounded-full bg-green-400 flex-shrink-0';
-      const name = document.createElement('span');
-      name.className = 'font-pixel text-[9px] text-purple-200 tracking-wide';
-      name.textContent = p.username.toUpperCase();
-      if (p.userId === t.creatorId) {
+
+      const label = document.createElement('span');
+      label.className = [
+        'font-pixel text-[8px] tracking-wide truncate',
+        isMe ? 'text-purple-100' : 'text-purple-300',
+      ].join(' ');
+      label.textContent = p.username.toUpperCase();
+
+      if (isHost) {
         const crown = document.createElement('span');
-        crown.className = 'text-yellow-400 text-xs ml-1';
+        crown.className = 'text-yellow-400 text-[10px] ml-auto flex-shrink-0';
         crown.textContent = '♛';
-        name.appendChild(crown);
+        tile.append(dot, label, crown);
+      } else {
+        tile.append(dot, label);
       }
-      row.append(dot, name);
-      partCard.appendChild(row);
+      grid.appendChild(tile);
     });
 
-    // Pending invites
-    if (t.pendingInvites.length > 0) {
-      const pendingTitle = document.createElement('div');
-      pendingTitle.className = 'font-pixel text-[8px] text-purple-700 tracking-widest mt-3 mb-1';
-      pendingTitle.textContent = 'INVITED (PENDING)';
-      partCard.appendChild(pendingTitle);
+    // Pending invite slots
+    t.pendingInvites.forEach(uid => {
+      const tile = document.createElement('div');
+      tile.className = 'flex items-center gap-2 px-3 py-2 border-2 border-yellow-800 bg-yellow-900/10';
+      const dot = document.createElement('span');
+      dot.className = 'w-2 h-2 rounded-full bg-yellow-500 flex-shrink-0 animate-pulse';
+      const label = document.createElement('span');
+      label.className = 'font-pixel text-[8px] text-yellow-700 tracking-wide truncate';
+      label.textContent = `#${uid} INVITED...`;
+      tile.append(dot, label);
+      grid.appendChild(tile);
+    });
 
-      t.pendingInvites.forEach(uid => {
-        const row = document.createElement('div');
-        row.className = 'flex items-center gap-3';
-        const dot = document.createElement('span');
-        dot.className = 'w-2 h-2 rounded-full bg-yellow-500 flex-shrink-0';
-        const name = document.createElement('span');
-        name.className = 'font-pixel text-[9px] text-purple-600 tracking-wide';
-        name.textContent = `USER #${uid} (waiting...)`;
-        row.append(dot, name);
-        partCard.appendChild(row);
-      });
+    // Ghost empty slots
+    const filledCount = t.participants.length + t.pendingInvites.length;
+    for (let i = filledCount; i < t.size; i++) {
+      const tile = document.createElement('div');
+      tile.className = 'flex items-center gap-2 px-3 py-2 border-2 border-dashed border-purple-900 opacity-40';
+      const dot = document.createElement('span');
+      dot.className = 'w-2 h-2 rounded-full bg-purple-900 flex-shrink-0';
+      const label = document.createElement('span');
+      label.className = 'font-pixel text-[8px] text-purple-800 tracking-wide';
+      label.textContent = `SLOT ${i + 1}`;
+      tile.append(dot, label);
+      grid.appendChild(tile);
     }
 
-    wrap.appendChild(partCard);
+    slotsCard.appendChild(grid);
+    wrap.appendChild(slotsCard);
 
     // Creator-only invite section
     if (isCreator && t.participants.length < t.size) {
@@ -315,11 +407,12 @@ export class TournamentOnlineScreen {
         this.router.navigate('/tournament');
       });
 
+      const canStart = t.participants.length >= 2;
       const startBtn = this._makePrimaryBtn(
-        'START TOURNAMENT',
+        canStart ? 'START TOURNAMENT' : `NEED ${2 - t.participants.length} MORE PLAYER${t.participants.length < 1 ? 'S' : ''}`,
         () => { ChatService.sendTournamentStart(t.id); }
       );
-      if (t.participants.length < 2) {
+      if (!canStart) {
         startBtn.disabled = true;
         startBtn.classList.add('opacity-40', 'cursor-not-allowed');
         startBtn.classList.remove('cursor-pointer');
@@ -332,8 +425,12 @@ export class TournamentOnlineScreen {
         this.router.navigate('/menu');
       });
       const waitEl = document.createElement('div');
-      waitEl.className = 'flex-1 flex items-center justify-center font-pixel text-[9px] text-purple-500 tracking-widest';
-      waitEl.textContent = 'WAITING FOR CREATOR TO START...';
+      waitEl.className = [
+        'flex-1 flex items-center justify-center',
+        'font-pixel text-[9px] text-purple-500 tracking-widest',
+        'border-4 border-purple-900',
+      ].join(' ');
+      waitEl.textContent = 'WAITING FOR HOST TO START...';
       btnRow.append(leaveBtn, waitEl);
     }
 
@@ -427,42 +524,71 @@ export class TournamentOnlineScreen {
     const me = state.get('authUser');
     const wrap = this._makeWrap('max-w-4xl');
 
-    wrap.appendChild(this._makeHeader(
-      `${t.name.toUpperCase()} — BRACKET`,
-      t.finished ? `Champion: ${t.championUsername ?? ''}` : `${t.participants.length} players`
-    ));
+    // ── Header with ID badge ─────────────────────────────────────────────
+    const headerWrap = document.createElement('div');
+    headerWrap.className = 'border-b-4 border-purple-700 pb-4 flex items-start justify-between gap-4';
 
-    // Champion banner
+    const headerText = document.createElement('div');
+    const h1 = document.createElement('h1');
+    h1.className = 'font-pixel text-sm text-purple-200 tracking-widest uppercase';
+    h1.textContent = `${t.name.toUpperCase()} — BRACKET`;
+    const sub = document.createElement('p');
+    sub.className = 'font-mono text-xs text-purple-600 mt-2';
+    sub.textContent = t.finished
+      ? `Champion: ${t.championUsername ?? ''}`
+      : `${t.participants.length} players in competition`;
+    headerText.append(h1, sub);
+
+    const idBadge = document.createElement('div');
+    idBadge.className = [
+      'flex-shrink-0 border-2 border-purple-700 bg-[#0e0618]',
+      'px-3 py-2 flex flex-col items-center gap-0.5',
+    ].join(' ');
+    const idLabel = document.createElement('div');
+    idLabel.className = 'font-pixel text-[6px] text-purple-600 tracking-widest';
+    idLabel.textContent = 'TOURNAMENT ID';
+    const idValue = document.createElement('div');
+    idValue.className = 'font-pixel text-[10px] text-purple-300 tracking-widest';
+    idValue.textContent = `#${t.id}`;
+    idBadge.append(idLabel, idValue);
+
+    headerWrap.append(headerText, idBadge);
+    wrap.appendChild(headerWrap);
+
+    // ── Champion banner (prominent, shown first) ─────────────────────────
     if (t.finished && t.championUsername) {
       const banner = document.createElement('div');
       banner.className = [
-        'flex items-center justify-center gap-4',
-        'border-4 border-yellow-500 bg-yellow-900/20 p-4',
+        'flex items-center justify-center gap-6',
+        'border-4 border-yellow-500 bg-yellow-900/20 p-5',
+        'shadow-[0_0_30px_rgba(234,179,8,0.3)]',
       ].join(' ');
       banner.innerHTML = `
-        <span class="text-3xl">🏆</span>
-        <div>
-          <div class="font-pixel text-xs text-yellow-300 uppercase tracking-widest">CHAMPION</div>
-          <div class="font-pixel text-lg text-yellow-200 uppercase tracking-wider mt-1">${t.championUsername}</div>
+        <span class="text-4xl">🏆</span>
+        <div class="flex flex-col gap-1">
+          <div class="font-pixel text-[8px] text-yellow-500 uppercase tracking-widest">Tournament Champion</div>
+          <div class="font-pixel text-base text-yellow-200 uppercase tracking-widest">${t.championUsername}</div>
+          <div class="font-pixel text-[7px] text-yellow-700 uppercase tracking-wide">Tournament #${t.id} Complete</div>
         </div>
       `;
       wrap.appendChild(banner);
+      // Scroll to top so the champion banner is immediately visible
+      setTimeout(() => this.element.scrollTo({ top: 0, behavior: 'smooth' }), 50);
     }
 
-    // Match-ready banner
+    // ── Match-ready banner ───────────────────────────────────────────────
     if (this._pendingMatchReady) {
       const pmt = this._pendingMatchReady;
       const banner = document.createElement('div');
       banner.className = [
         'border-4 border-green-500 bg-green-900/20 p-4',
         'flex items-center justify-between gap-4',
-        'animate-pulse',
       ].join(' ');
 
       const info = document.createElement('div');
       info.innerHTML = `
-        <div class="font-pixel text-[8px] text-green-400 tracking-widest">YOUR MATCH IS READY!</div>
-        <div class="font-pixel text-sm text-green-200 mt-1">VS ${pmt.opponentName.toUpperCase()}</div>
+        <div class="font-pixel text-[8px] text-green-400 tracking-widest animate-pulse">▶ YOUR MATCH IS READY!</div>
+        <div class="font-pixel text-sm text-green-200 mt-1 tracking-widest">VS ${pmt.opponentName.toUpperCase()}</div>
       `;
 
       const playBtn = this._makePrimaryBtn('PLAY NOW →', () => {
@@ -475,9 +601,6 @@ export class TournamentOnlineScreen {
         });
         state.set('gameMode', 'online');
         state.set('inviteRoomId', pmt.roomId);
-        // Do NOT pre-join via chat WS — the game WS sends join_room itself on connect,
-        // exactly like regular invite games. Calling sendTournamentJoinMatch here would
-        // double-consume the pendingInviteRoom before the game WS is created.
 
         if (this.router.getCurrentPath() === '/game') {
           window.dispatchEvent(new CustomEvent('pong:online:inviteRestart', { detail: { roomId: pmt.roomId } }));
@@ -485,17 +608,43 @@ export class TournamentOnlineScreen {
           this.router.navigate('/game');
         }
       });
-      playBtn.classList.remove('animate-pulse');
 
       banner.append(info, playBtn);
       wrap.appendChild(banner);
     }
 
-    // Bracket visual
+    // ── Waiting for others (own match done, tournament ongoing) ──────────
+    if (!t.finished && !this._pendingMatchReady) {
+      const myUserId = me?.id ?? -1;
+      // Check if user has played all their available matches this cycle
+      const hasActiveBye = t.bracket.some(round =>
+        round.some(m =>
+          m.player1 === myUserId || m.player2 === myUserId
+        ) && round.some(m =>
+          !m.played && (m.player1 === myUserId || m.player2 === myUserId)
+        )
+      );
+
+      if (!hasActiveBye) {
+        const waitBanner = document.createElement('div');
+        waitBanner.className = [
+          'border-4 border-purple-800 bg-purple-900/10 p-4',
+          'flex items-center justify-center gap-3',
+        ].join(' ');
+        waitBanner.innerHTML = `
+          <div class="font-pixel text-[8px] text-purple-500 tracking-widest text-center">
+            ⏳ WAITING FOR OTHER MATCHES TO COMPLETE…
+          </div>
+        `;
+        wrap.appendChild(waitBanner);
+      }
+    }
+
+    // ── Bracket visual ───────────────────────────────────────────────────
     const bracketEl = this._renderBracketGrid(t.bracket, me?.id ?? -1);
     wrap.appendChild(bracketEl);
 
-    // Footer buttons
+    // ── Footer buttons ───────────────────────────────────────────────────
     const btnRow = document.createElement('div');
     btnRow.className = 'flex gap-4';
 
@@ -549,23 +698,24 @@ export class TournamentOnlineScreen {
     const isMyMatch = m.player1 === myUserId || m.player2 === myUserId;
     const card = document.createElement('div');
     card.className = [
-      'border-4 w-44 p-2 flex flex-col gap-1',
+      'border-4 w-52 p-3 flex flex-col gap-1.5',
       m.played
         ? 'border-purple-900 bg-black/30'
         : isMyMatch
-          ? 'border-green-600 bg-green-900/10'
+          ? 'border-green-600 bg-green-900/10 shadow-[0_0_12px_rgba(34,197,94,0.2)]'
           : 'border-purple-700 bg-[#120820]',
     ].join(' ');
 
     const makePlayerRow = (name: string | null, isWinner: boolean, isMe: boolean) => {
       const row = document.createElement('div');
       row.className = [
-        'font-pixel text-[8px] tracking-wide px-1 py-0.5',
-        isWinner ? 'text-yellow-300' : name ? 'text-purple-300' : 'text-purple-800',
-        isMe ? 'bg-purple-900/40' : '',
+        'font-pixel text-[9px] tracking-wide px-2 py-1',
+        isWinner ? 'text-yellow-300 bg-yellow-900/20' : name ? 'text-purple-300' : 'text-purple-800',
+        isMe && !m.played ? 'bg-purple-900/40' : '',
       ].join(' ');
-      row.textContent = name ? (isWinner ? `★ ${name.toUpperCase()}` : name.toUpperCase()) : 'TBD';
-      if (isWinner) row.classList.add('font-bold');
+      row.textContent = name
+        ? (isWinner ? `★ ${name.toUpperCase()}` : name.toUpperCase())
+        : 'TBD';
       return row;
     };
 
@@ -575,10 +725,17 @@ export class TournamentOnlineScreen {
     card.appendChild(makePlayerRow(p1Name, m.winner === m.player1 && m.played, m.player1 === myUserId));
 
     const dividerEl = document.createElement('div');
-    dividerEl.className = 'h-px bg-purple-900';
+    dividerEl.className = 'h-px bg-purple-800 mx-1';
     card.appendChild(dividerEl);
 
     card.appendChild(makePlayerRow(p2Name, m.winner === m.player2 && m.played, m.player2 === myUserId));
+
+    if (m.played) {
+      const doneTag = document.createElement('div');
+      doneTag.className = 'font-pixel text-[6px] text-purple-700 tracking-widest text-right mt-0.5';
+      doneTag.textContent = 'PLAYED';
+      card.appendChild(doneTag);
+    }
 
     return card;
   }

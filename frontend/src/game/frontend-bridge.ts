@@ -450,7 +450,14 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 					const p1Name = myPlayerNumber === 1 ? playerName : opponentName;
 					const p2Name = myPlayerNumber === 2 ? playerName : opponentName;
 					emitGameOver(msg.winner === 1 ? p1Name : p2Name);
-					doCleanup();
+					// Stop input immediately but keep WS open briefly so
+					// tournament_bracket_update / tournament_finished can arrive.
+					// The WS will be properly closed by pong:stop when
+					// the user navigates away from the game screen.
+					if (inputTick) { clearInterval(inputTick); inputTick = null; }
+					window.removeEventListener('keydown', onKD);
+					window.removeEventListener('keyup',   onKU);
+					window.removeEventListener('pong:online:playerReady', onPlayerReady);
 					break;
 				}
 				case 'opponent_disconnected':
@@ -462,6 +469,15 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 					console.error('[OnlineGame]', msg.message);
 					window.dispatchEvent(new CustomEvent('pong:online:error', { detail: { message: msg.message } }));
 					doCleanup();
+					break;
+
+				// ── Tournament events arrive on this socket while in-game ──────
+				// Forward them as window events so main.ts global handlers can update state.
+				case 'tournament_bracket_update':
+				case 'tournament_finished':
+				case 'tournament_match_ready':
+				case 'tournament_cancelled':
+					window.dispatchEvent(new CustomEvent(`pong:ws:${msg.type}`, { detail: msg }));
 					break;
 			}
 		} catch (e) { console.error('[OnlineGame] parse error:', e); }

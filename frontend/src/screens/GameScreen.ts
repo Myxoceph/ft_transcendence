@@ -109,11 +109,15 @@ export class GameScreen {
   unmount(): void {
     this.hideStartOverlay();
     // Notify opponent we left (if game ended and they're still on victory screen)
-    if (this.gameHasEnded && this.onlineOpponentId !== null) {
+    // Skip for online tournaments — the server handles match results already
+    const isOnlineTournament = !!state.get('onlineTournament');
+    if (this.gameHasEnded && this.onlineOpponentId !== null && !isOnlineTournament) {
       ChatService.sendPongLeave(this.onlineOpponentId);
     }
     this.detachListeners();
     this.scoreboard?.destroy();
+    // Dispose engine + close game WS before removing canvas
+    window.dispatchEvent(new CustomEvent('pong:stop'));
     this.canvas = null;
     this.element.remove();
     if (state.get('gameMode') === 'online') {
@@ -280,6 +284,8 @@ export class GameScreen {
     window.addEventListener('pong:online:matchFound', this.onlineMatchFoundHandler);
 
     this.onlineOpponentLeftHandler = () => {
+      // If the game already ended normally, ignore late disconnect/leave signals
+      if (this.gameHasEnded) return;
       this.onlineOpponentId = null; // already left, no need to notify them
       this.showOnlineDisconnectOverlay('OPPONENT DISCONNECTED');
     };
@@ -730,14 +736,29 @@ export class GameScreen {
     msg.textContent = message;
     overlay.appendChild(msg);
 
+    // If in an online tournament, offer returning to the bracket
+    const isOnlineTournament = !!state.get('onlineTournament');
+    if (isOnlineTournament) {
+      const tourBtn = new Button({
+        text: 'BACK TO TOURNAMENT',
+        onClick: () => {
+          overlay.remove();
+          state.set('isPaused', false);
+          this.router.navigate('/tournament/online');
+        },
+        variant: 'primary',
+      });
+      overlay.appendChild(tourBtn.render());
+    }
+
     const menuBtn = new Button({
-      text: 'MAIN MENU',
+      text: isOnlineTournament ? 'MAIN MENU' : 'MAIN MENU',
       onClick: () => {
         overlay.remove();
         window.dispatchEvent(new CustomEvent('pong:stop'));
         this.router.navigate('/menu');
       },
-      variant: 'primary',
+      variant: isOnlineTournament ? 'secondary' : 'primary',
     });
     overlay.appendChild(menuBtn.render());
 
