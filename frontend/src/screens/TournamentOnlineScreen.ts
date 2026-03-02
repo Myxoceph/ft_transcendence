@@ -8,6 +8,7 @@ import { ChatService } from '../utils/ChatService.js';
 import type {
   TournamentCreatedEvent,
   TournamentInviteAcceptedSelfEvent,
+  TournamentInviteDeclinedEvent,
   TournamentLobbyUpdateEvent,
   TournamentStartedEvent,
   TournamentMatchReadyEvent,
@@ -28,6 +29,7 @@ export class TournamentOnlineScreen {
   // ─── WS unsubscribe handles ───────────────────────────────────────────────
   private _unsubCreated:        (() => void) | null = null;
   private _unsubAcceptedSelf:   (() => void) | null = null;
+  private _unsubInviteDeclined: (() => void) | null = null;
   private _unsubLobbyUpdate:    (() => void) | null = null;
   private _unsubStarted:        (() => void) | null = null;
   private _unsubMatchReady:     (() => void) | null = null;
@@ -134,6 +136,14 @@ export class TournamentOnlineScreen {
       this._render();
     });
 
+    // When an invitee declines (or the 30s toast timer fires), the backend removes
+    // them from pendingInvites and sends this event to the creator.  Re-render so
+    // the stale "INVITED..." slot disappears and the INVITE button re-enables.
+    this._unsubInviteDeclined = ChatService.on<TournamentInviteDeclinedEvent>('tournament_invite_declined', (data) => {
+      state.set('onlineTournament', data.tournament);
+      if (this.phase === 'lobby') this._render();
+    });
+
     this._unsubLobbyUpdate = ChatService.on<TournamentLobbyUpdateEvent>('tournament_lobby_update', (data) => {
       state.set('onlineTournament', data.tournament);
       if (this.phase === 'lobby') this._render();
@@ -177,9 +187,10 @@ export class TournamentOnlineScreen {
   }
 
   private _detachListeners(): void {
-    this._unsubCreated?.();       this._unsubCreated = null;
-    this._unsubAcceptedSelf?.();  this._unsubAcceptedSelf = null;
-    this._unsubLobbyUpdate?.();   this._unsubLobbyUpdate = null;
+    this._unsubCreated?.();        this._unsubCreated = null;
+    this._unsubAcceptedSelf?.();   this._unsubAcceptedSelf = null;
+    this._unsubInviteDeclined?.(); this._unsubInviteDeclined = null;
+    this._unsubLobbyUpdate?.();    this._unsubLobbyUpdate = null;
     this._unsubStarted?.();       this._unsubStarted = null;
     this._unsubMatchReady?.();    this._unsubMatchReady = null;
     this._unsubBracketUpdate?.(); this._unsubBracketUpdate = null;
