@@ -44,9 +44,9 @@ export class ProfileScreen {
 			'flex',
 			'flex-col',
 			'items-center',
-			'justify-center',
 			'bg-[#1F1135]',
 			'overflow-y-auto',
+			'py-8',
 		].join(' ');
 
 		const overlay = document.createElement('div');

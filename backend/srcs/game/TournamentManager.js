@@ -12,7 +12,7 @@ export class TournamentManager {
 	constructor(id, name, size, creatorId, creatorUsername) {
 		this.id = id; // DB row id (number)
 		this.name = name;
-		this.size = size; // 2 | 4 | 8
+		this.size = size; // 4 | 8 | 16
 		this.creatorId = creatorId;
 		this.status = 'lobby'; // 'lobby' | 'active' | 'finished'
 

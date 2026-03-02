@@ -22,7 +22,7 @@ export function getUserById(id) {
 	return db
 		.prepare(
 			`
-	SELECT id, email, username, avatar_url, two_fa_enabled, status, language, created_at
+	SELECT id, email, username, avatar_url, two_fa_enabled, status, language, created_at, password_hash
 	FROM users
 	WHERE id = ?
 `
