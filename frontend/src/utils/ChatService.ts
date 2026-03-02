@@ -201,9 +201,10 @@ class ChatServiceClass {
 			} catch {}
 		};
 
-		this.ws.onclose = () => {
+		this.ws.onclose = (ev: CloseEvent) => {
 			this.emit('disconnected', undefined);
-			if (!this.intentionalClose && this.retryCount < this.maxRetries) {
+			// Code 4001 = server replaced this socket with a newer connection — do not retry.
+			if (!this.intentionalClose && ev.code !== 4001 && this.retryCount < this.maxRetries) {
 				this.retryCount++;
 				this.reconnectTimer = setTimeout(() => this._open(token), this.reconnectDelay);
 			}
