@@ -25,7 +25,6 @@ export class TournamentScreen {
       'flex', 'flex-col',
       'bg-[#1F1135]',
       'overflow-y-auto',
-      'scanlines',
     ].join(' ');
 
     const wrap = document.createElement('div');
@@ -303,7 +302,6 @@ export class TournamentBracketScreen {
       'flex', 'flex-col',
       'bg-[#1F1135]',
       'overflow-y-auto',
-      'scanlines',
     ].join(' ');
 
     const t = state.get('tournament');

@@ -34,8 +34,6 @@ export interface GameScore {
 export interface GameSettings {
   scanlines: boolean;
   crtEffect: boolean;
-  sfxVolume: number;
-  musicVolume: number;
   player1Up: string;
   player1Down: string;
   player2Up: string;
@@ -79,8 +77,6 @@ const defaultScore: GameScore = {
 const defaultSettings: GameSettings = {
   scanlines: true,
   crtEffect: true,
-  sfxVolume: 80,
-  musicVolume: 60,
   player1Up: 'w',
   player1Down: 's',
   player2Up: 'ArrowUp',

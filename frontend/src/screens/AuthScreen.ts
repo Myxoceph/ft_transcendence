@@ -33,7 +33,7 @@ export class AuthScreen {
     ].join(' ');
 
     const overlay = document.createElement('div');
-    overlay.className = 'absolute inset-0 pointer-events-none scanlines opacity-40';
+    overlay.className = 'absolute inset-0 pointer-events-none opacity-40';
     this.element.appendChild(overlay);
 
     const card = document.createElement('div');

@@ -323,7 +323,6 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 	let myPlayerNumber: 1 | 2 | null = null;
 	let opponentName                  = 'Opponent';
 	let lastState: { ballX: number; ballZ: number; p1z: number; p2z: number } | null = null;
-	let verticalInput                 = 0;
 
 	// ── Zemin ──────────────────────────────────────────────────────
 	const ground    = MeshBuilder.CreateGround('ground', { width: ARENA_WIDTH, height: ARENA_HEIGHT }, scene);
@@ -368,14 +367,16 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 	ballMesh.position     = new Vector3(0, 0.5, 0);
 
 	// ── Klavye input (W/S veya ↑/↓) ─────────────────────────────────
-	const onKD = (e: KeyboardEvent) => {
-		const k = e.key;
-		if (k === 'w' || k === 'W' || k === 'ArrowUp')   verticalInput =  1;
-		if (k === 's' || k === 'S' || k === 'ArrowDown')  verticalInput = -1;
+	const pressedKeys = new Set<string>();
+	const getVerticalInput = (): number => {
+		const up   = pressedKeys.has('w') || pressedKeys.has('W') || pressedKeys.has('ArrowUp');
+		const down = pressedKeys.has('s') || pressedKeys.has('S') || pressedKeys.has('ArrowDown');
+		if (up && !down) return  1;
+		if (down && !up) return -1;
+		return 0;
 	};
-	const onKU = (e: KeyboardEvent) => {
-		if (['w','W','ArrowUp','s','S','ArrowDown'].includes(e.key)) verticalInput = 0;
-	};
+	const onKD = (e: KeyboardEvent) => { pressedKeys.add(e.key); };
+	const onKU = (e: KeyboardEvent) => { pressedKeys.delete(e.key); };
 	window.addEventListener('keydown', onKD);
 	window.addEventListener('keyup',   onKU);
 
@@ -409,7 +410,7 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 		// 60fps input gönder
 		inputTick = setInterval(() => {
 			if (ws.readyState === WebSocket.OPEN && myPlayerNumber !== null) {
-				ws.send(JSON.stringify({ type: 'input', vertical: verticalInput }));
+				ws.send(JSON.stringify({ type: 'input', vertical: getVerticalInput() }));
 			}
 		}, 1000 / 60);
 	};
