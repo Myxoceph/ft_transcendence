@@ -7,6 +7,8 @@ export interface Translations {
   menu_settings:    string;
   menu_online:      string;
   menu_chat:        string;
+  menu_play:        string;
+  menu_back:        string;
   menu_edit_profile: string;
   menu_insert_coin: string;
   menu_logout:      string;
@@ -140,10 +142,12 @@ export interface Translations {
 
 const en: Translations = {
   menu_local:       'LOCAL MULTIPLAYER',
-  menu_tournament:  'TOURNAMENT MODE',
+  menu_tournament:  'TOURNAMENT',
   menu_settings:    'SETTINGS',
   menu_online:      'ONLINE MULTIPLAYER',
   menu_chat:        'SOCIAL',
+  menu_play:        'PLAY',
+  menu_back:        '← BACK',
   menu_edit_profile: 'EDIT PROFILE',
   menu_insert_coin: '— INSERT COIN —',
   menu_logout:      '[LOGOUT]',
@@ -277,10 +281,12 @@ const en: Translations = {
 
 const tr: Translations = {
   menu_local:       'YEREL ÇOKLU OYUNCU',
-  menu_tournament:  'TURNUVA MODU',
+  menu_tournament:  'TURNUVA',
   menu_settings:    'AYARLAR',
   menu_online:      'ÇEVRIMIÇI ÇOKLU OYUNCU',
   menu_chat:        'SOSYAL',
+  menu_play:        'OYNA',
+  menu_back:        '← GERİ',
   menu_edit_profile: 'PROFİL DÜZENLE',
   menu_insert_coin: '— PARA YATIRIN —',
   menu_logout:      '[ÇIKIŞ]',
@@ -414,10 +420,12 @@ const tr: Translations = {
 
 const fr: Translations = {
   menu_local:       'MULTIJOUEUR LOCAL',
-  menu_tournament:  'MODE TOURNOI',
+  menu_tournament:  'TOURNOI',
   menu_settings:    'PARAMÈTRES',
   menu_online:      'MULTIJOUEUR EN LIGNE',
   menu_chat:        'SOCIAL',
+  menu_play:        'JOUER',
+  menu_back:        '← RETOUR',
   menu_edit_profile: 'MODIFIER LE PROFIL',
   menu_insert_coin: '— INSÉREZ UNE PIÈCE —',
   menu_logout:      '[DÉCONNEXION]',

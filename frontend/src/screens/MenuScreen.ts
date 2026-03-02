@@ -5,9 +5,6 @@ import { animLoop } from '../utils/dom.js';
 import { clearToken, BASE_URL, apiGetUnreadCount } from '../utils/api.js';
 import { i18n } from '../core/i18n.js';
 
-const MENU_ROUTES = ['/game', '/tournament/online', '/settings', '/game/online', '/profile'] as const;
-type MenuRoute = typeof MENU_ROUTES[number];
-
 export class MenuScreen {
   private router: Router;
   private element: HTMLDivElement;
@@ -18,6 +15,8 @@ export class MenuScreen {
   private _container: HTMLElement | null = null;
   private stars: Star[] = [];
   private canvas: HTMLCanvasElement | null = null;
+  private _inPlay = false;
+  private _menuEl: HTMLDivElement | null = null;
 
   constructor(router: Router) {
     this.router = router;
@@ -59,58 +58,8 @@ export class MenuScreen {
 
     const menu = document.createElement('div');
     menu.className = 'flex flex-col gap-3 w-full mt-4';
-
-    const MENU_OPTIONS_I18N = [
-      { shortcut: '[1]', labelKey: 'menu_local',      route: '/game' },
-      { shortcut: '[2]', labelKey: 'menu_tournament', route: '/tournament/online' },
-      { shortcut: '[3]', labelKey: 'menu_settings',   route: '/settings' },
-      { shortcut: '[4]', labelKey: 'menu_online',     route: '/game/online' },
-      { shortcut: '[5]', labelKey: 'menu_chat',       route: '/profile' },
-    ] as const;
-
-    MENU_OPTIONS_I18N.forEach((opt, i) => {
-      const btn = new Button({
-        text: i18n.t(opt.labelKey as Parameters<typeof i18n.t>[0]),
-        shortcut: opt.shortcut,
-        onClick: () => this.navigate(opt.route as string),
-        fullWidth: true,
-        variant: i === 0 ? 'primary' : i === 3 ? 'primary' : 'secondary',
-        id: `menu-btn-${i}`,
-      });
-      const btnEl = btn.render();
-
-      if (opt.route === '/profile') {
-        const wrap = document.createElement('div');
-        wrap.className = 'relative w-full';
-        wrap.appendChild(btnEl);
-        const badge = document.createElement('span');
-        badge.id = 'chat-unread-badge';
-        badge.className = 'absolute top-0 right-0 -mt-1 -mr-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-[8px] font-pixel text-white items-center justify-center hidden';
-        wrap.appendChild(badge);
-        menu.appendChild(wrap);
-        const updateBadge = (count: number) => {
-          if (count > 0) {
-            badge.textContent = count > 99 ? '99+' : String(count);
-            badge.classList.remove('hidden');
-            badge.classList.add('flex');
-          } else {
-            badge.classList.add('hidden');
-            badge.classList.remove('flex');
-          }
-        };
-
-        apiGetUnreadCount().then(({ count }) => {
-          state.set('unreadCount', count);
-          updateBadge(count);
-        }).catch(() => {});
-
-        const unsub = state.on('unreadCount', updateBadge);
-        this._unsubUnread = unsub;
-      } else {
-        menu.appendChild(btnEl);
-      }
-    });
-
+    this._menuEl = menu;
+    this._renderMenuButtons();
     content.appendChild(menu);
 
     const footer = document.createElement('div');
@@ -216,11 +165,116 @@ export class MenuScreen {
   }
 
   private handleKey(e: KeyboardEvent): void {
-    const num = parseInt(e.key, 10);
-    if (num >= 1 && num <= MENU_ROUTES.length) {
-      this.navigate(MENU_ROUTES[num - 1] as string);
+    if (this._inPlay) {
+      if (e.key === '1') this.navigate('/game');
+      else if (e.key === '2') this.navigate('/game/online');
+      else if (e.key === '3') this.navigate('/tournament/online');
+      else if (e.key === 'Escape' || e.key === '4') {
+        this._inPlay = false;
+        this._renderMenuButtons();
+      }
+    } else {
+      if (e.key === '1') { this._inPlay = true; this._renderMenuButtons(); }
+      else if (e.key === '2') this.navigate('/profile');
+      else if (e.key === '3') this.navigate('/settings');
     }
-    if (e.key === 'Escape') {
+  }
+
+  private _renderMenuButtons(): void {
+    const menu = this._menuEl;
+    if (!menu) return;
+    this._unsubUnread?.();
+    this._unsubUnread = null;
+    menu.innerHTML = '';
+
+    if (this._inPlay) {
+      // ── Back label ──────────────────────────────────────────────
+      const playOpts = [
+        { shortcut: '[1]', labelKey: 'menu_local',      handler: () => this.navigate('/game') },
+        { shortcut: '[2]', labelKey: 'menu_online',     handler: () => this.navigate('/game/online') },
+        { shortcut: '[3]', labelKey: 'menu_tournament', handler: () => this.navigate('/tournament/online') },
+      ] as const;
+
+      playOpts.forEach((opt, i) => {
+        const btn = new Button({
+          text: i18n.t(opt.labelKey),
+          shortcut: opt.shortcut,
+          onClick: opt.handler,
+          fullWidth: true,
+          variant: i < 2 ? 'primary' : 'secondary',
+          id: `menu-play-btn-${i}`,
+        });
+        menu.appendChild(btn.render());
+      });
+
+      const divider = document.createElement('div');
+      divider.className = 'border-t border-purple-900/50 my-1';
+      menu.appendChild(divider);
+
+      const backBtn = new Button({
+        text: i18n.t('menu_back'),
+        shortcut: '[ESC]',
+        onClick: () => { this._inPlay = false; this._renderMenuButtons(); },
+        fullWidth: true,
+        variant: 'secondary',
+        id: 'menu-btn-back',
+      });
+      menu.appendChild(backBtn.render());
+    } else {
+      // ── Top-level options ─────────────────────────────────────────
+      const playBtn = new Button({
+        text: i18n.t('menu_play'),
+        shortcut: '[1]',
+        onClick: () => { this._inPlay = true; this._renderMenuButtons(); },
+        fullWidth: true,
+        variant: 'primary',
+        id: 'menu-btn-0',
+      });
+      menu.appendChild(playBtn.render());
+
+      // Social button with unread badge
+      const socialBtnEl = new Button({
+        text: i18n.t('menu_chat'),
+        shortcut: '[2]',
+        onClick: () => this.navigate('/profile'),
+        fullWidth: true,
+        variant: 'secondary',
+        id: 'menu-btn-1',
+      }).render();
+      const socialWrap = document.createElement('div');
+      socialWrap.className = 'relative w-full';
+      socialWrap.appendChild(socialBtnEl);
+      const badge = document.createElement('span');
+      badge.id = 'chat-unread-badge';
+      badge.className = 'absolute top-0 right-0 -mt-1 -mr-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-[8px] font-pixel text-white items-center justify-center hidden';
+      socialWrap.appendChild(badge);
+      menu.appendChild(socialWrap);
+
+      const updateBadge = (count: number) => {
+        if (count > 0) {
+          badge.textContent = count > 99 ? '99+' : String(count);
+          badge.classList.remove('hidden');
+          badge.classList.add('flex');
+        } else {
+          badge.classList.add('hidden');
+          badge.classList.remove('flex');
+        }
+      };
+      apiGetUnreadCount().then(({ count }) => {
+        state.set('unreadCount', count);
+        updateBadge(count);
+      }).catch(() => {});
+      this._unsubUnread = state.on('unreadCount', updateBadge);
+
+      const settingsBtn = new Button({
+        text: i18n.t('menu_settings'),
+        shortcut: '[3]',
+        onClick: () => this.navigate('/settings'),
+        fullWidth: true,
+        variant: 'secondary',
+        id: 'menu-btn-2',
+      });
+      menu.appendChild(settingsBtn.render());
     }
   }
 

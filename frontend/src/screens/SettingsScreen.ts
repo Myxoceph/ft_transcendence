@@ -12,6 +12,7 @@ export class SettingsScreen {
   private listeningEl: HTMLElement | null = null;
   private _unsubI18n: (() => void) | null = null;
   private _container: HTMLElement | null = null;
+  private _keyHandler: ((e: KeyboardEvent) => void) | null = null;
 
   constructor(router: Router) {
     this.router = router;
@@ -45,10 +46,13 @@ export class SettingsScreen {
       'cursor-pointer focus:outline-none',
     ].join(' ');
     backBtn.innerHTML = '&#9664; BACK';
-    backBtn.addEventListener('click', () => {
-      this.save();
-    });
+    backBtn.addEventListener('click', () => { this.save(); });
     header.appendChild(backBtn);
+
+    this._keyHandler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !this.rebindTarget) this.save();
+    };
+    window.addEventListener('keydown', this._keyHandler);
 
     const title = document.createElement('h1');
     title.className = 'font-pixel text-sm text-purple-200 tracking-widest uppercase';
@@ -82,6 +86,10 @@ export class SettingsScreen {
   }
 
   unmount(): void {
+    if (this._keyHandler) {
+      window.removeEventListener('keydown', this._keyHandler);
+      this._keyHandler = null;
+    }
     this._unsubI18n?.();
     this._unsubI18n = null;
     this.element.remove();
