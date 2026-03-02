@@ -7,12 +7,10 @@ import {
 	getParticipantCount,
 	isUserInTournament,
 	startTournament,
-	finishTournament,
 	createMatch,
 	getMatchById,
 	getTournamentMatches,
 	updateMatchResult,
-	updateParticipantPlacement,
 } from '../db/tournaments.js';
 
 export default async function tournamentsRoutes(fastify) {
@@ -32,7 +30,7 @@ export default async function tournamentsRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const { name, maxPlayers = 8 } = request.body;
 
 			const result = createTournament({ name, maxPlayers });
@@ -55,7 +53,7 @@ export default async function tournamentsRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const { status } = request.query;
 			const tournaments = getAllTournaments(status);
 
@@ -227,10 +225,10 @@ export default async function tournamentsRoutes(fastify) {
 					required: ['round', 'matchNumber', 'player1Id', 'player2Id'],
 					additionalProperties: false,
 					properties: {
-						round:       { type: 'string', enum: ['quarterfinals', 'semifinals', 'finals'] },
+						round: { type: 'string', enum: ['quarterfinals', 'semifinals', 'finals'] },
 						matchNumber: { type: 'integer', minimum: 1 },
-						player1Id:   { type: 'integer' },
-						player2Id:   { type: 'integer' },
+						player1Id: { type: 'integer' },
+						player2Id: { type: 'integer' },
 					},
 				},
 			},
@@ -255,13 +253,16 @@ export default async function tournamentsRoutes(fastify) {
 				return { error: 'Players must be different' };
 			}
 
-			if (!isUserInTournament(tournamentId, player1Id) || !isUserInTournament(tournamentId, player2Id)) {
+			if (
+				!isUserInTournament(tournamentId, player1Id) ||
+				!isUserInTournament(tournamentId, player2Id)
+			) {
 				reply.code(400);
 				return { error: 'Both players must be participants of this tournament' };
 			}
 
 			const result = createMatch({ tournamentId, round, matchNumber, player1Id, player2Id });
-			const match  = getMatchById(result.lastInsertRowid);
+			const match = getMatchById(result.lastInsertRowid);
 
 			reply.code(201);
 			return { match };

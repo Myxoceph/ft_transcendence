@@ -31,9 +31,7 @@ export function getUserById(id) {
 }
 
 export function updateUserLanguage(id, language) {
-	return db
-		.prepare('UPDATE users SET language = ? WHERE id = ?')
-		.run(language, id);
+	return db.prepare('UPDATE users SET language = ? WHERE id = ?').run(language, id);
 }
 
 export function getAllUsers() {
@@ -119,15 +117,11 @@ export function updateUserPassword(id, passwordHash) {
 }
 
 export function set2FASecret(id, secret) {
-	return db
-		.prepare('UPDATE users SET two_fa_secret = ? WHERE id = ?')
-		.run(secret, id);
+	return db.prepare('UPDATE users SET two_fa_secret = ? WHERE id = ?').run(secret, id);
 }
 
 export function enable2FA(id) {
-	return db
-		.prepare('UPDATE users SET two_fa_enabled = 1 WHERE id = ?')
-		.run(id);
+	return db.prepare('UPDATE users SET two_fa_enabled = 1 WHERE id = ?').run(id);
 }
 
 export function disable2FA(id) {
@@ -137,8 +131,6 @@ export function disable2FA(id) {
 }
 
 export function get2FASecret(id) {
-	const row = db
-		.prepare('SELECT two_fa_secret FROM users WHERE id = ?')
-		.get(id);
+	const row = db.prepare('SELECT two_fa_secret FROM users WHERE id = ?').get(id);
 	return row ? row.two_fa_secret : null;
 }

@@ -36,23 +36,23 @@ export function getUserStats(userId) {
 		)
 		.get(id, id, id, id);
 
-	const onlineWins       = Number(onlineRow.wins)       || 0;
-	const onlineLosses     = Number(onlineRow.losses)     || 0;
-	const onlineTotal      = Number(onlineRow.total)      || 0;
-	const tournamentWins   = Number(tournamentRow.wins)   || 0;
+	const onlineWins = Number(onlineRow.wins) || 0;
+	const onlineLosses = Number(onlineRow.losses) || 0;
+	const onlineTotal = Number(onlineRow.total) || 0;
+	const tournamentWins = Number(tournamentRow.wins) || 0;
 	const tournamentLosses = Number(tournamentRow.losses) || 0;
-	const tournamentTotal  = Number(tournamentRow.total)  || 0;
+	const tournamentTotal = Number(tournamentRow.total) || 0;
 
 	return {
-		wins:              onlineWins + tournamentWins,
-		losses:            onlineLosses + tournamentLosses,
-		total_games:       onlineTotal + tournamentTotal,
-		online_wins:       onlineWins,
-		online_losses:     onlineLosses,
-		online_total:      onlineTotal,
-		tournament_wins:   tournamentWins,
+		wins: onlineWins + tournamentWins,
+		losses: onlineLosses + tournamentLosses,
+		total_games: onlineTotal + tournamentTotal,
+		online_wins: onlineWins,
+		online_losses: onlineLosses,
+		online_total: onlineTotal,
+		tournament_wins: tournamentWins,
 		tournament_losses: tournamentLosses,
-		tournament_total:  tournamentTotal,
+		tournament_total: tournamentTotal,
 	};
 }
 

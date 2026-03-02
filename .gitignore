@@ -24,7 +24,6 @@ backend/certs/
 
 frontend/public/dist/
 frontend/public/game-dist/
-babylonjs-game/dist/
 
 .log_backend.txt
 .log_frontend.txt

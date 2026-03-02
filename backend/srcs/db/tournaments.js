@@ -206,3 +206,27 @@ export function updateParticipantPlacement(tournamentId, userId, placement) {
 	`);
 	return stmt.run(placement, tournamentId, userId);
 }
+
+export function getUserTournamentHistory(userId) {
+	return db
+		.prepare(
+			`
+		SELECT
+			t.id           AS tournament_id,
+			t.name         AS tournament_name,
+			t.status       AS tournament_status,
+			t.created_at,
+			t.finished_at,
+			t.max_players,
+			tp.placement,
+			uw.username    AS winner_username,
+			t.winner_id
+		FROM tournament_participants tp
+		JOIN tournaments t ON t.id = tp.tournament_id
+		LEFT JOIN users uw ON uw.id = t.winner_id
+		WHERE tp.user_id = ?
+		ORDER BY t.created_at DESC
+	`
+		)
+		.all(userId);
+}

@@ -34,13 +34,13 @@ export class Physics {
 	}
 
 	static getCollisionNormal(a, b) {
-		const dx = ((b.min.x + b.max.x) - (a.min.x + a.max.x)) * 0.5;
-		const dy = ((b.min.y + b.max.y) - (a.min.y + a.max.y)) * 0.5;
-		const dz = ((b.min.z + b.max.z) - (a.min.z + a.max.z)) * 0.5;
+		const dx = (b.min.x + b.max.x - (a.min.x + a.max.x)) * 0.5;
+		const dy = (b.min.y + b.max.y - (a.min.y + a.max.y)) * 0.5;
+		const dz = (b.min.z + b.max.z - (a.min.z + a.max.z)) * 0.5;
 
-		const overlapX = ((a.max.x - a.min.x) + (b.max.x - b.min.x)) * 0.5 - Math.abs(dx);
-		const overlapY = ((a.max.y - a.min.y) + (b.max.y - b.min.y)) * 0.5 - Math.abs(dy);
-		const overlapZ = ((a.max.z - a.min.z) + (b.max.z - b.min.z)) * 0.5 - Math.abs(dz);
+		const overlapX = (a.max.x - a.min.x + (b.max.x - b.min.x)) * 0.5 - Math.abs(dx);
+		const overlapY = (a.max.y - a.min.y + (b.max.y - b.min.y)) * 0.5 - Math.abs(dy);
+		const overlapZ = (a.max.z - a.min.z + (b.max.z - b.min.z)) * 0.5 - Math.abs(dz);
 
 		if (overlapX <= overlapY && overlapX <= overlapZ) {
 			return { x: Math.sign(dx), y: 0, z: 0 };

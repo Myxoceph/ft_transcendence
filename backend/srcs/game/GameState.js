@@ -5,22 +5,22 @@ export class GameState {
 		this.ARENA_W = 20;
 		this.ARENA_H = 12;
 
-		this.PADDLE_W     = 0.5;
-		this.PADDLE_H     = 1;
+		this.PADDLE_W = 0.5;
+		this.PADDLE_H = 1;
 		this.PADDLE_DEPTH = 3;
 		this.PADDLE_SPEED = 8;
 
 		this.BALL_RADIUS = 0.4;
-		this.BALL_SPEED  = 10;
+		this.BALL_SPEED = 10;
 
-		this.maxScore  = 3;
+		this.maxScore = 3;
 		this.isGameOver = false;
 
-		this.ballPosition    = { x: 0, y: 0.5, z: 0 };
-		this.ballVelocity    = this._getBallVelocity();
+		this.ballPosition = { x: 0, y: 0.5, z: 0 };
+		this.ballVelocity = this._getBallVelocity();
 		this.paddle1Position = 0;
 		this.paddle2Position = 0;
-		this.score           = { player1: 0, player2: 0 };
+		this.score = { player1: 0, player2: 0 };
 	}
 
 	update(deltaTime, playerInput) {
@@ -40,8 +40,8 @@ export class GameState {
 	_updateSinglePaddle(key, input, deltaTime) {
 		this[key] += input * this.PADDLE_SPEED * deltaTime;
 
-		const halfArena  = this.ARENA_H * 0.5;
-		const wallHalf   = 0.25;
+		const halfArena = this.ARENA_H * 0.5;
+		const wallHalf = 0.25;
 		const paddleHalf = this.PADDLE_DEPTH * 0.5;
 
 		const min = -(halfArena - wallHalf - paddleHalf);
@@ -85,7 +85,7 @@ export class GameState {
 	}
 
 	_checkCollisions() {
-		const ballAABB  = this._getBallAABB();
+		const ballAABB = this._getBallAABB();
 		const halfArena = this.ARENA_H * 0.5;
 
 		const botLimit = -halfArena + this.BALL_RADIUS;
@@ -126,9 +126,9 @@ export class GameState {
 
 	_getBallVelocity() {
 		const maxAngle = Math.PI / 6;
-		const angle    = (Math.random() * 2 - 1) * maxAngle;
-		const dir      = Math.random() < 0.5 ? -1 : 1;
-		const speed    = this.BALL_SPEED;
+		const angle = (Math.random() * 2 - 1) * maxAngle;
+		const dir = Math.random() < 0.5 ? -1 : 1;
+		const speed = this.BALL_SPEED;
 
 		return {
 			x: Math.cos(angle) * speed * dir,
@@ -139,7 +139,11 @@ export class GameState {
 
 	_getBallAABB() {
 		const size = this.BALL_RADIUS * 2;
-		return Physics.createAABB(Physics.emptyAABB(), this.ballPosition, { x: size, y: size, z: size });
+		return Physics.createAABB(Physics.emptyAABB(), this.ballPosition, {
+			x: size,
+			y: size,
+			z: size,
+		});
 	}
 
 	_getPaddle1AABB() {
@@ -161,11 +165,11 @@ export class GameState {
 	}
 
 	reset() {
-		this.ballPosition    = { x: 0, y: 0.5, z: 0 };
-		this.ballVelocity    = this._getBallVelocity();
+		this.ballPosition = { x: 0, y: 0.5, z: 0 };
+		this.ballVelocity = this._getBallVelocity();
 		this.paddle1Position = 0;
 		this.paddle2Position = 0;
-		this.score           = { player1: 0, player2: 0 };
-		this.isGameOver      = false;
+		this.score = { player1: 0, player2: 0 };
+		this.isGameOver = false;
 	}
 }
