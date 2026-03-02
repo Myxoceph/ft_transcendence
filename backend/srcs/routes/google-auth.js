@@ -80,7 +80,7 @@ export default async function googleAuthRoutes(fastify) {
 				process.env.JWT_SECRET,
 				{ expiresIn: '5m' }
 			);
-			reply.redirect(`${process.env.FRONTEND_URL ?? 'https://localhost:8080'}?requires2FA=true&tempToken=${tempToken}`);
+			reply.redirect(`${process.env.FRONTEND_URL ?? 'https://localhost:4000'}?requires2FA=true&tempToken=${tempToken}`);
 			return;
 		}
 
@@ -88,6 +88,6 @@ export default async function googleAuthRoutes(fastify) {
 			expiresIn: '1h',
 		});
 
-		reply.redirect(`${process.env.FRONTEND_URL ?? 'https://localhost:8080'}?token=${token}`);
+		reply.redirect(`${process.env.FRONTEND_URL ?? 'https://localhost:4000'}?token=${token}`);
 	});
 }

@@ -6,12 +6,14 @@ COPY frontend/package*.json ./
 RUN npm install
 
 COPY frontend/ .
-RUN npm run build 
+RUN npm run build
 
 
 FROM node:20-alpine
 
-RUN mkdir -p /app/backend && chown -R node:node /app/backend
+RUN apk add --no-cache openssl
+
+RUN mkdir -p /app/backend /app/frontend && chown -R node:node /app
 
 WORKDIR /app/backend
 
@@ -23,7 +25,12 @@ RUN npm install
 
 COPY --chown=node:node backend/ .
 
-COPY --chown=node:node --from=frontend-builder /app/frontend/dist ./public
+COPY --chown=node:node --from=frontend-builder /app/frontend/public /app/frontend/public
+
+RUN mkdir -p certs && openssl req -x509 -newkey rsa:2048 -nodes \
+    -keyout certs/key.pem -out certs/cert.pem \
+    -days 3650 \
+    -subj "/C=TR/ST=Kocaeli/L=Gebze/O=ft_transcendence/CN=localhost"
 
 RUN chmod +x start.sh
 
