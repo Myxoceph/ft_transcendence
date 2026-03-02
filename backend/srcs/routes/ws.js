@@ -15,16 +15,16 @@ import {
 	updateParticipantPlacement,
 } from '../db/tournaments.js';
 
-const connectedUsers     = new Map();
+const connectedUsers = new Map();
 
-const waitingPlayers     = [];
-const gameRooms          = new Map();
-const pongPlayers        = new Map();
+const waitingPlayers = [];
+const gameRooms = new Map();
+const pongPlayers = new Map();
 const pendingInviteRooms = new Map();
-const pendingRematches   = new Map();
+const pendingRematches = new Map();
 
 // tournamentId (number) → TournamentManager
-const activeTournaments  = new Map();
+const activeTournaments = new Map();
 
 export default async function wsRoutes(fastify) {
 	fastify.decorate('websocketClients', connectedUsers);
@@ -54,7 +54,7 @@ export default async function wsRoutes(fastify) {
 
 		connectedUsers.set(userId, socket);
 
-		const userInfo  = getUserById(userId);
+		const userInfo = getUserById(userId);
 		const pongPlayer = new Player(String(userId), socket, userInfo?.username || `Player_${userId}`);
 		pongPlayers.set(userId, pongPlayer);
 
@@ -78,7 +78,9 @@ export default async function wsRoutes(fastify) {
 						user_id: friend.id,
 					})
 				);
-			} catch (_) {}
+			} catch (_) {
+				/* ignore */
+			}
 		});
 
 		try {
@@ -240,7 +242,11 @@ export default async function wsRoutes(fastify) {
 				for (const [tid, mgr] of activeTournaments) {
 					if (mgr.status === 'lobby' && mgr.creatorId === userId) {
 						// Creator disconnected: cancel lobby
-						broadcastToTournament(mgr, { type: 'tournament_cancelled', tournamentId: tid, reason: 'Creator disconnected' });
+						broadcastToTournament(mgr, {
+							type: 'tournament_cancelled',
+							tournamentId: tid,
+							reason: 'Creator disconnected',
+						});
 						activeTournaments.delete(tid);
 					}
 				}
@@ -306,11 +312,13 @@ function handleTyping(senderId, data) {
 
 	const recipientSocket = connectedUsers.get(recipientId);
 	if (recipientSocket && recipientSocket.readyState === 1) {
-		recipientSocket.send(JSON.stringify({
-			type: 'typing',
-			user_id: senderId,
-			is_typing: isTyping,
-		}));
+		recipientSocket.send(
+			JSON.stringify({
+				type: 'typing',
+				user_id: senderId,
+				is_typing: isTyping,
+			})
+		);
 	}
 }
 
@@ -364,17 +372,21 @@ function handlePongLeave(fromId, toId) {
 
 function handleRematchRequest(fromId, toId) {
 	const fromSocket = connectedUsers.get(fromId);
-	const toSocket   = connectedUsers.get(toId);
+	const toSocket = connectedUsers.get(toId);
 
 	if (pendingRematches.get(toId) === fromId) {
 		pendingRematches.delete(fromId);
 		pendingRematches.delete(toId);
 
 		const roomId = randomUUID();
-		const room   = new GameRoom(roomId);
+		const room = new GameRoom(roomId);
 		room.onGameComplete = (id) => cleanupRoom(id);
-		room.onMatchResult  = (result) => {
-			try { recordOnlineMatch(result); } catch (err) { console.error('Failed to record match:', err); }
+		room.onMatchResult = (result) => {
+			try {
+				recordOnlineMatch(result);
+			} catch (err) {
+				console.error('Failed to record match:', err);
+			}
 		};
 		pendingInviteRooms.set(roomId, room);
 
@@ -388,49 +400,61 @@ function handleRematchRequest(fromId, toId) {
 }
 
 function handleGameInvite(fromId, toId) {
-	const toSocket   = connectedUsers.get(toId);
+	const toSocket = connectedUsers.get(toId);
 	if (!toSocket || toSocket.readyState !== 1) {
 		const fromSocket = connectedUsers.get(fromId);
 		fromSocket?.send(JSON.stringify({ type: 'game_invite_error', message: 'User is not online' }));
 		return;
 	}
-	const fromPlayer   = pongPlayers.get(fromId);
+	const fromPlayer = pongPlayers.get(fromId);
 	const fromUserInfo = fromPlayer ? null : getUserById(fromId);
 	const fromUsername = fromPlayer?.name ?? fromUserInfo?.username ?? `Player_${fromId}`;
-	toSocket.send(JSON.stringify({
-		type: 'game_invite',
-		from_id: fromId,
-		from_username: fromUsername,
-	}));
+	toSocket.send(
+		JSON.stringify({
+			type: 'game_invite',
+			from_id: fromId,
+			from_username: fromUsername,
+		})
+	);
 }
 
 function handleGameInviteAccept(acceptorId, inviterId) {
-	const inviterSocket  = connectedUsers.get(inviterId);
+	const inviterSocket = connectedUsers.get(inviterId);
 	const acceptorSocket = connectedUsers.get(acceptorId);
 	if (!inviterSocket || inviterSocket.readyState !== 1) {
-		acceptorSocket?.send(JSON.stringify({ type: 'game_invite_error', message: 'Inviter is no longer online' }));
+		acceptorSocket?.send(
+			JSON.stringify({ type: 'game_invite_error', message: 'Inviter is no longer online' })
+		);
 		return;
 	}
 	const roomId = randomUUID();
-	const room   = new GameRoom(roomId);
+	const room = new GameRoom(roomId);
 	room.onGameComplete = (id) => cleanupRoom(id);
-	room.onMatchResult  = (result) => {
-		try { recordOnlineMatch(result); } catch (err) { console.error('Failed to record match:', err); }
+	room.onMatchResult = (result) => {
+		try {
+			recordOnlineMatch(result);
+		} catch (err) {
+			console.error('Failed to record match:', err);
+		}
 	};
 	pendingInviteRooms.set(roomId, room);
 	inviterSocket.send(JSON.stringify({ type: 'game_invite_start', roomId }));
 	acceptorSocket?.send(JSON.stringify({ type: 'game_invite_start', roomId }));
-	console.log(`Invite match created: room ${roomId} (inviter: ${inviterId}, acceptor: ${acceptorId})`);
+	console.log(
+		`Invite match created: room ${roomId} (inviter: ${inviterId}, acceptor: ${acceptorId})`
+	);
 }
 
 function handleGameInviteDecline(declinerId, inviterId) {
-	const inviterSocket  = connectedUsers.get(inviterId);
+	const inviterSocket = connectedUsers.get(inviterId);
 	const declinerPlayer = pongPlayers.get(declinerId);
-	inviterSocket?.send(JSON.stringify({
-		type: 'game_invite_declined',
-		from_id: declinerId,
-		from_username: declinerPlayer?.name ?? 'Unknown',
-	}));
+	inviterSocket?.send(
+		JSON.stringify({
+			type: 'game_invite_declined',
+			from_id: declinerId,
+			from_username: declinerPlayer?.name ?? 'Unknown',
+		})
+	);
 }
 
 function handleJoinRoom(userId, roomId) {
@@ -454,10 +478,10 @@ function handleJoinRoom(userId, roomId) {
 
 function createMatch(player1, player2) {
 	const roomID = randomUUID();
-	const room   = new GameRoom(roomID);
+	const room = new GameRoom(roomID);
 
 	room.onGameComplete = (id) => cleanupRoom(id);
-	room.onMatchResult  = (result) => {
+	room.onMatchResult = (result) => {
 		try {
 			recordOnlineMatch(result);
 		} catch (err) {
@@ -479,7 +503,7 @@ function cleanupRoom(roomId) {
 
 	for (const player of [room.player1, room.player2]) {
 		if (player) {
-			player.roomID  = null;
+			player.roomID = null;
 			player.playerN = null;
 			player.reset();
 		}
@@ -498,23 +522,34 @@ function handleTournamentCreate(userId, name, size) {
 	if (!socket || socket.readyState !== 1) return;
 
 	if (!name || typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 40) {
-		socket.send(JSON.stringify({ type: 'tournament_error', message: 'Tournament name must be 2–40 characters' }));
+		socket.send(
+			JSON.stringify({
+				type: 'tournament_error',
+				message: 'Tournament name must be 2–40 characters',
+			})
+		);
 		return;
 	}
 	if (![2, 4, 8].includes(size)) {
-		socket.send(JSON.stringify({ type: 'tournament_error', message: 'Tournament size must be 2, 4, or 8' }));
+		socket.send(
+			JSON.stringify({ type: 'tournament_error', message: 'Tournament size must be 2, 4, or 8' })
+		);
 		return;
 	}
 
-	const result     = dbCreateTournament({ name: name.trim(), maxPlayers: size });
-	const tid        = Number(result.lastInsertRowid);
-	const userInfo   = getUserById(userId);
-	const username   = userInfo?.username ?? `Player_${userId}`;
-	const manager    = new TournamentManager(tid, name.trim(), size, userId, username);
+	const result = dbCreateTournament({ name: name.trim(), maxPlayers: size });
+	const tid = Number(result.lastInsertRowid);
+	const userInfo = getUserById(userId);
+	const username = userInfo?.username ?? `Player_${userId}`;
+	const manager = new TournamentManager(tid, name.trim(), size, userId, username);
 	activeTournaments.set(tid, manager);
 
 	// Persist creator as DB participant
-	try { dbJoinTournament(tid, userId); } catch (e) { console.error('DB joinTournament (creator):', e); }
+	try {
+		dbJoinTournament(tid, userId);
+	} catch (e) {
+		console.error('DB joinTournament (creator):', e);
+	}
 
 	socket.send(JSON.stringify({ type: 'tournament_created', tournament: manager.toPublicJSON() }));
 	console.log(`Tournament ${tid} "${name.trim()}" created by ${username} (size: ${size})`);
@@ -522,26 +557,37 @@ function handleTournamentCreate(userId, name, size) {
 
 function handleTournamentInvite(userId, tournamentId, toId) {
 	const fromSocket = connectedUsers.get(userId);
-	const manager    = activeTournaments.get(Number(tournamentId));
+	const manager = activeTournaments.get(Number(tournamentId));
 
 	if (!manager) {
 		fromSocket?.send(JSON.stringify({ type: 'tournament_error', message: 'Tournament not found' }));
 		return;
 	}
 	if (manager.creatorId !== userId) {
-		fromSocket?.send(JSON.stringify({ type: 'tournament_error', message: 'Only the creator can invite players' }));
+		fromSocket?.send(
+			JSON.stringify({ type: 'tournament_error', message: 'Only the creator can invite players' })
+		);
 		return;
 	}
 	if (manager.status !== 'lobby') {
-		fromSocket?.send(JSON.stringify({ type: 'tournament_error', message: 'Tournament has already started' }));
+		fromSocket?.send(
+			JSON.stringify({ type: 'tournament_error', message: 'Tournament has already started' })
+		);
 		return;
 	}
 	if (manager.isFull) {
-		fromSocket?.send(JSON.stringify({ type: 'tournament_error', message: 'Tournament lobby is full' }));
+		fromSocket?.send(
+			JSON.stringify({ type: 'tournament_error', message: 'Tournament lobby is full' })
+		);
 		return;
 	}
 	if (manager.participants.has(toId) || manager.hasPendingInvite(toId)) {
-		fromSocket?.send(JSON.stringify({ type: 'tournament_error', message: 'Player already invited or in tournament' }));
+		fromSocket?.send(
+			JSON.stringify({
+				type: 'tournament_error',
+				message: 'Player already invited or in tournament',
+			})
+		);
 		return;
 	}
 
@@ -550,24 +596,28 @@ function handleTournamentInvite(userId, tournamentId, toId) {
 
 	const toSocket = connectedUsers.get(toId);
 	if (toSocket && toSocket.readyState === 1) {
-		toSocket.send(JSON.stringify({
-			type:           'tournament_invite',
-			tournamentId:   manager.id,
-			fromId:         userId,
-			fromUsername:   fromInfo?.username ?? `Player_${userId}`,
-			tournamentName: manager.name,
-			size:           manager.size,
-			currentCount:   manager.participantCount,
-		}));
+		toSocket.send(
+			JSON.stringify({
+				type: 'tournament_invite',
+				tournamentId: manager.id,
+				fromId: userId,
+				fromUsername: fromInfo?.username ?? `Player_${userId}`,
+				tournamentName: manager.name,
+				size: manager.size,
+				currentCount: manager.participantCount,
+			})
+		);
 	}
 
 	// Refresh the creator's lobby view
-	fromSocket?.send(JSON.stringify({ type: 'tournament_lobby_update', tournament: manager.toPublicJSON() }));
+	fromSocket?.send(
+		JSON.stringify({ type: 'tournament_lobby_update', tournament: manager.toPublicJSON() })
+	);
 	console.log(`Tournament ${manager.id}: invite sent to user ${toId}`);
 }
 
-function handleTournamentInviteAccept(userId, tournamentId, fromId) {
-	const socket  = connectedUsers.get(userId);
+function handleTournamentInviteAccept(userId, tournamentId, _fromId) {
+	const socket = connectedUsers.get(userId);
 	const manager = activeTournaments.get(Number(tournamentId));
 
 	if (!manager) {
@@ -575,7 +625,9 @@ function handleTournamentInviteAccept(userId, tournamentId, fromId) {
 		return;
 	}
 	if (manager.status !== 'lobby') {
-		socket?.send(JSON.stringify({ type: 'tournament_error', message: 'Tournament has already started' }));
+		socket?.send(
+			JSON.stringify({ type: 'tournament_error', message: 'Tournament has already started' })
+		);
 		return;
 	}
 	if (!manager.hasPendingInvite(userId)) {
@@ -583,7 +635,9 @@ function handleTournamentInviteAccept(userId, tournamentId, fromId) {
 		return;
 	}
 	if (manager.isFull) {
-		socket?.send(JSON.stringify({ type: 'tournament_error', message: 'Tournament is already full' }));
+		socket?.send(
+			JSON.stringify({ type: 'tournament_error', message: 'Tournament is already full' })
+		);
 		return;
 	}
 
@@ -592,14 +646,22 @@ function handleTournamentInviteAccept(userId, tournamentId, fromId) {
 	manager.addParticipant(userId, username);
 
 	// Persist joiner as DB participant
-	try { dbJoinTournament(Number(tournamentId), userId); } catch (e) { console.error('DB joinTournament (accept):', e); }
+	try {
+		dbJoinTournament(Number(tournamentId), userId);
+	} catch (e) {
+		console.error('DB joinTournament (accept):', e);
+	}
 
 	// Confirm acceptance to the joiner and send them the lobby to navigate to
-	socket?.send(JSON.stringify({ type: 'tournament_invite_accepted_self', tournament: manager.toPublicJSON() }));
+	socket?.send(
+		JSON.stringify({ type: 'tournament_invite_accepted_self', tournament: manager.toPublicJSON() })
+	);
 
 	// Broadcast updated lobby to all current participants
 	broadcastTournamentLobbyUpdate(manager);
-	console.log(`Tournament ${manager.id}: ${username} joined (${manager.participantCount}/${manager.size})`);
+	console.log(
+		`Tournament ${manager.id}: ${username} joined (${manager.participantCount}/${manager.size})`
+	);
 }
 
 function handleTournamentInviteDecline(userId, tournamentId, fromId) {
@@ -608,22 +670,24 @@ function handleTournamentInviteDecline(userId, tournamentId, fromId) {
 
 	manager.pendingInvites.delete(userId);
 
-	const userInfo    = getUserById(userId);
-	const username    = userInfo?.username ?? `Player_${userId}`;
-	const fromSocket  = connectedUsers.get(fromId); // fromId = creator who sent the invite
+	const userInfo = getUserById(userId);
+	const username = userInfo?.username ?? `Player_${userId}`;
+	const fromSocket = connectedUsers.get(fromId); // fromId = creator who sent the invite
 
-	fromSocket?.send(JSON.stringify({
-		type:         'tournament_invite_declined',
-		tournamentId: manager.id,
-		userId,
-		username,
-		tournament:   manager.toPublicJSON(),
-	}));
+	fromSocket?.send(
+		JSON.stringify({
+			type: 'tournament_invite_declined',
+			tournamentId: manager.id,
+			userId,
+			username,
+			tournament: manager.toPublicJSON(),
+		})
+	);
 	console.log(`Tournament ${manager.id}: ${username} declined invite`);
 }
 
 function handleTournamentStart(userId, tournamentId) {
-	const socket  = connectedUsers.get(userId);
+	const socket = connectedUsers.get(userId);
 	const manager = activeTournaments.get(Number(tournamentId));
 
 	if (!manager) {
@@ -631,24 +695,37 @@ function handleTournamentStart(userId, tournamentId) {
 		return;
 	}
 	if (manager.creatorId !== userId) {
-		socket?.send(JSON.stringify({ type: 'tournament_error', message: 'Only the creator can start the tournament' }));
+		socket?.send(
+			JSON.stringify({
+				type: 'tournament_error',
+				message: 'Only the creator can start the tournament',
+			})
+		);
 		return;
 	}
 	if (manager.status !== 'lobby') {
-		socket?.send(JSON.stringify({ type: 'tournament_error', message: 'Tournament has already started' }));
+		socket?.send(
+			JSON.stringify({ type: 'tournament_error', message: 'Tournament has already started' })
+		);
 		return;
 	}
 	if (manager.participantCount < 2) {
-		socket?.send(JSON.stringify({ type: 'tournament_error', message: 'Need at least 2 players to start' }));
+		socket?.send(
+			JSON.stringify({ type: 'tournament_error', message: 'Need at least 2 players to start' })
+		);
 		return;
 	}
 
 	manager.startBracket();
 
-	try { dbStartTournament(manager.id); } catch (e) { console.error('DB startTournament:', e); }
+	try {
+		dbStartTournament(manager.id);
+	} catch (e) {
+		console.error('DB startTournament:', e);
+	}
 
 	broadcastToTournament(manager, {
-		type:       'tournament_started',
+		type: 'tournament_started',
 		tournament: manager.toPublicJSON(),
 	});
 
@@ -667,10 +744,14 @@ function scheduleTournamentMatches(tournamentId) {
 		const roomId = randomUUID();
 		match.roomId = roomId;
 
-		const room            = new GameRoom(roomId);
-		room.onGameComplete   = (id) => cleanupRoom(id);
-		room.onMatchResult    = (result) => {
-			try { recordOnlineMatch(result); } catch (e) { console.error('Failed to record tournament match:', e); }
+		const room = new GameRoom(roomId);
+		room.onGameComplete = (id) => cleanupRoom(id);
+		room.onMatchResult = (result) => {
+			try {
+				recordOnlineMatch(result);
+			} catch (e) {
+				console.error('Failed to record tournament match:', e);
+			}
 			handleTournamentMatchResult(tournamentId, match.id, result);
 		};
 		pendingInviteRooms.set(roomId, room);
@@ -678,22 +759,26 @@ function scheduleTournamentMatches(tournamentId) {
 		const p1Socket = connectedUsers.get(match.player1);
 		const p2Socket = connectedUsers.get(match.player2);
 
-		p1Socket?.send(JSON.stringify({
-			type:         'tournament_match_ready',
-			tournamentId: manager.id,
-			matchId:      match.id,
-			roomId,
-			opponentId:   match.player2,
-			opponentName: manager.participants.get(match.player2)?.username ?? 'Unknown',
-		}));
-		p2Socket?.send(JSON.stringify({
-			type:         'tournament_match_ready',
-			tournamentId: manager.id,
-			matchId:      match.id,
-			roomId,
-			opponentId:   match.player1,
-			opponentName: manager.participants.get(match.player1)?.username ?? 'Unknown',
-		}));
+		p1Socket?.send(
+			JSON.stringify({
+				type: 'tournament_match_ready',
+				tournamentId: manager.id,
+				matchId: match.id,
+				roomId,
+				opponentId: match.player2,
+				opponentName: manager.participants.get(match.player2)?.username ?? 'Unknown',
+			})
+		);
+		p2Socket?.send(
+			JSON.stringify({
+				type: 'tournament_match_ready',
+				tournamentId: manager.id,
+				matchId: match.id,
+				roomId,
+				opponentId: match.player1,
+				opponentName: manager.participants.get(match.player1)?.username ?? 'Unknown',
+			})
+		);
 
 		console.log(`Tournament ${tournamentId}: match ${match.id} assigned room ${roomId}`);
 	}
@@ -707,34 +792,47 @@ function handleTournamentMatchResult(tournamentId, matchId, result) {
 
 	// ── Persist placement for the loser of this match ──────────────────────
 	try {
-		const loserId   = result.player1Id === result.winnerId ? result.player2Id : result.player1Id;
+		const loserId = result.player1Id === result.winnerId ? result.player2Id : result.player1Id;
 		const totalRounds = manager.bracket.length;
-		let matchRound  = 0;
+		let matchRound = 0;
 		for (const round of manager.bracket) {
-			const found = round.find(m => m.id === matchId);
-			if (found) { matchRound = found.round; break; }
+			const found = round.find((m) => m.id === matchId);
+			if (found) {
+				matchRound = found.round;
+				break;
+			}
 		}
 		const distFromFinal = totalRounds - 1 - matchRound;
 		// dist 0 = final loser → 2nd; dist 1 = semi-final loser → 3rd; etc.
 		const loserPlacement = distFromFinal === 0 ? 2 : 2 ** distFromFinal + 1;
 		updateParticipantPlacement(tournamentId, loserId, loserPlacement);
-	} catch (e) { console.error('Failed to record loser placement:', e); }
+	} catch (e) {
+		console.error('Failed to record loser placement:', e);
+	}
 
 	broadcastToTournament(manager, {
-		type:       'tournament_bracket_update',
+		type: 'tournament_bracket_update',
 		tournament: manager.toPublicJSON(),
 	});
 
 	if (manager.finished) {
 		const champion = manager.champion;
 		broadcastToTournament(manager, {
-			type:              'tournament_finished',
-			tournamentId:      manager.id,
+			type: 'tournament_finished',
+			tournamentId: manager.id,
 			champion,
-			championUsername:  manager.participants.get(champion)?.username ?? 'Unknown',
+			championUsername: manager.participants.get(champion)?.username ?? 'Unknown',
 		});
-		try { dbFinishTournament(manager.id, champion); } catch (e) { console.error('DB finishTournament:', e); }
-		try { updateParticipantPlacement(manager.id, champion, 1); } catch (e) { console.error('DB champion placement:', e); }
+		try {
+			dbFinishTournament(manager.id, champion);
+		} catch (e) {
+			console.error('DB finishTournament:', e);
+		}
+		try {
+			updateParticipantPlacement(manager.id, champion, 1);
+		} catch (e) {
+			console.error('DB champion placement:', e);
+		}
 		activeTournaments.delete(tournamentId);
 		console.log(`Tournament ${tournamentId} finished — champion: ${champion}`);
 	} else {

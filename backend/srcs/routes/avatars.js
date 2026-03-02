@@ -17,10 +17,7 @@ export default async function avatarsRoutes(fastify) {
 		const avatarPath = path.join(AVATARS_DIR, filename);
 
 		if (!existsSync(avatarPath)) {
-			const defaultPath = path.join(
-				AVATARS_DIR,
-				'00000000-0000-0000-0000-000000000000.jpg'
-			);
+			const defaultPath = path.join(AVATARS_DIR, '00000000-0000-0000-0000-000000000000.jpg');
 			reply.type('image/jpeg');
 			return createReadStream(defaultPath);
 		}

@@ -13,26 +13,22 @@ const authenticator = {
 };
 
 export default async function twoFARoutes(fastify) {
-	fastify.post(
-		'/2fa/setup',
-		{ preHandler: [fastify.authGuard] },
-		async (request, reply) => {
-			const userId = request.user.id;
-			const user   = getUserById(userId);
+	fastify.post('/2fa/setup', { preHandler: [fastify.authGuard] }, async (request, reply) => {
+		const userId = request.user.id;
+		const user = getUserById(userId);
 
-			if (user.two_fa_enabled) {
-				reply.code(400);
-				return { error: '2FA is already enabled' };
-			}
-
-			const secret  = authenticator.generateSecret();
-			const otpauth = authenticator.keyuri(user.email, 'ft_transcendence', secret);
-			const qrCode  = await QRCode.toDataURL(otpauth);
-			set2FASecret(userId, secret);
-
-			return { qrCode, secret };
+		if (user.two_fa_enabled) {
+			reply.code(400);
+			return { error: '2FA is already enabled' };
 		}
-	);
+
+		const secret = authenticator.generateSecret();
+		const otpauth = authenticator.keyuri(user.email, 'ft_transcendence', secret);
+		const qrCode = await QRCode.toDataURL(otpauth);
+		set2FASecret(userId, secret);
+
+		return { qrCode, secret };
+	});
 
 	fastify.post(
 		'/2fa/verify',
@@ -51,8 +47,8 @@ export default async function twoFARoutes(fastify) {
 		},
 		async (request, reply) => {
 			const { code } = request.body;
-			const userId   = request.user.id;
-			const secret   = get2FASecret(userId);
+			const userId = request.user.id;
+			const secret = get2FASecret(userId);
 
 			if (!secret) {
 				reply.code(400);
@@ -87,8 +83,8 @@ export default async function twoFARoutes(fastify) {
 		},
 		async (request, reply) => {
 			const { code } = request.body;
-			const userId   = request.user.id;
-			const secret   = get2FASecret(userId);
+			const userId = request.user.id;
+			const secret = get2FASecret(userId);
 
 			if (!secret) {
 				reply.code(400);
@@ -149,11 +145,9 @@ export default async function twoFARoutes(fastify) {
 				return { error: 'Invalid code' };
 			}
 
-			const token = jwt.sign(
-				{ id: payload.id, email: payload.email },
-				process.env.JWT_SECRET,
-				{ expiresIn: '1h' }
-			);
+			const token = jwt.sign({ id: payload.id, email: payload.email }, process.env.JWT_SECRET, {
+				expiresIn: '1h',
+			});
 
 			return { token };
 		}

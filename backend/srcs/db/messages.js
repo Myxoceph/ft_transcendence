@@ -132,7 +132,7 @@ export function getConversations(userId) {
 // 		.prepare(
 // 			`
 // 		SELECT DISTINCT
-// 			CASE 
+// 			CASE
 // 				WHEN m.sender_id = ? THEN m.recipient_id
 // 				ELSE m.sender_id
 // 			END as user_id,
@@ -140,31 +140,31 @@ export function getConversations(userId) {
 // 			u.avatar_url,
 // 			u.status,
 // 			(
-// 				SELECT content 
-// 				FROM messages m2 
+// 				SELECT content
+// 				FROM messages m2
 // 				WHERE (m2.sender_id = ? AND m2.recipient_id = user_id)
 // 				   OR (m2.sender_id = user_id AND m2.recipient_id = ?)
-// 				ORDER BY m2.created_at DESC 
+// 				ORDER BY m2.created_at DESC
 // 				LIMIT 1
 // 			) as last_message,
 // 			(
-// 				SELECT created_at 
-// 				FROM messages m2 
+// 				SELECT created_at
+// 				FROM messages m2
 // 				WHERE (m2.sender_id = ? AND m2.recipient_id = user_id)
 // 				   OR (m2.sender_id = user_id AND m2.recipient_id = ?)
-// 				ORDER BY m2.created_at DESC 
+// 				ORDER BY m2.created_at DESC
 // 				LIMIT 1
 // 			) as last_message_at,
 // 			(
-// 				SELECT COUNT(*) 
-// 				FROM messages m2 
-// 				WHERE m2.recipient_id = ? 
-// 				  AND m2.sender_id = user_id 
+// 				SELECT COUNT(*)
+// 				FROM messages m2
+// 				WHERE m2.recipient_id = ?
+// 				  AND m2.sender_id = user_id
 // 				  AND m2.read = 0
 // 			) as unread_count
 // 		FROM messages m
 // 		JOIN users u ON u.id = (
-// 			CASE 
+// 			CASE
 // 				WHEN m.sender_id = ? THEN m.recipient_id
 // 				ELSE m.sender_id
 // 			END

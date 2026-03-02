@@ -3,13 +3,12 @@ import { getUserStats, getMatchHistory } from '../db/stats.js';
 import { getUserTournamentHistory } from '../db/tournaments.js';
 
 export default async function statsRoutes(fastify) {
-
-	fastify.get('/me/stats', { preHandler: [fastify.authGuard] }, async (request, reply) => {
+	fastify.get('/me/stats', { preHandler: [fastify.authGuard] }, async (request) => {
 		const stats = getUserStats(request.user.id);
 		return { stats };
 	});
 
-	fastify.get('/me/match-history', { preHandler: [fastify.authGuard] }, async (request, reply) => {
+	fastify.get('/me/match-history', { preHandler: [fastify.authGuard] }, async (request) => {
 		const history = getMatchHistory(request.user.id);
 		return { match_history: history };
 	});
@@ -66,7 +65,7 @@ export default async function statsRoutes(fastify) {
 		}
 	);
 
-	fastify.get('/me/tournament-history', { preHandler: [fastify.authGuard] }, async (request, reply) => {
+	fastify.get('/me/tournament-history', { preHandler: [fastify.authGuard] }, async (request) => {
 		const history = getUserTournamentHistory(request.user.id);
 		return { tournament_history: history };
 	});

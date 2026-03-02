@@ -208,7 +208,9 @@ export function updateParticipantPlacement(tournamentId, userId, placement) {
 }
 
 export function getUserTournamentHistory(userId) {
-	return db.prepare(`
+	return db
+		.prepare(
+			`
 		SELECT
 			t.id           AS tournament_id,
 			t.name         AS tournament_name,
@@ -224,5 +226,7 @@ export function getUserTournamentHistory(userId) {
 		LEFT JOIN users uw ON uw.id = t.winner_id
 		WHERE tp.user_id = ?
 		ORDER BY t.created_at DESC
-	`).all(userId);
+	`
+		)
+		.all(userId);
 }

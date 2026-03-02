@@ -125,7 +125,7 @@ export default async function meRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			updateUserLanguage(request.user.id, request.body.language);
 			return { ok: true };
 		}
@@ -162,7 +162,7 @@ export default async function meRoutes(fastify) {
 			const avatarPath = path.join(AVATARS_DIR, filename);
 
 			await writeFile(avatarPath, buffer);
-			
+
 			const user = getUserById(userId);
 			const oldAvatar = extractFilenameFromUrl(user.avatar_url);
 

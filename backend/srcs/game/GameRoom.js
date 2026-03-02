@@ -2,32 +2,32 @@ import { GameState } from './GameState.js';
 
 export class GameRoom {
 	constructor(id) {
-		this.id           = id;
-		this.player1      = null;
-		this.player2      = null;
-		this.isActive     = false;
-		this.tickRate     = 60;
-		this.gameState    = new GameState();
+		this.id = id;
+		this.player1 = null;
+		this.player2 = null;
+		this.isActive = false;
+		this.tickRate = 60;
+		this.gameState = new GameState();
 		this.lastTickTime = Date.now();
 		this.tickInterval = null;
 		this.onGameComplete = null;
-		this.player1Ready   = false;
-		this.player2Ready   = false;
+		this.player1Ready = false;
+		this.player2Ready = false;
 	}
 
 	addPlayer(player) {
 		if (!this.player1) {
-			this.player1    = player;
-			player.roomID   = this.id;
-			player.playerN  = 1;
+			this.player1 = player;
+			player.roomID = this.id;
+			player.playerN = 1;
 			console.log(`Player ${player.name} joined room ${this.id} as Player 1`);
 			return true;
 		}
 
 		if (!this.player2) {
-			this.player2    = player;
-			player.roomID   = this.id;
-			player.playerN  = 2;
+			this.player2 = player;
+			player.roomID = this.id;
+			player.playerN = 2;
 			console.log(`Player ${player.name} joined room ${this.id} as Player 2`);
 			this._startGame();
 			return true;
@@ -71,7 +71,7 @@ export class GameRoom {
 
 		console.log(`Starting game in room ${this.id}`);
 
-		this.isActive     = true;
+		this.isActive = true;
 		this.lastTickTime = Date.now();
 
 		this.gameState.reset();
@@ -107,13 +107,13 @@ export class GameRoom {
 
 	_startGameLoop() {
 		const tickMs = 1000 / this.tickRate;
-		let expected  = Date.now() + tickMs;
+		let expected = Date.now() + tickMs;
 
 		const loop = () => {
 			if (!this.isActive) return;
 			this._tick();
 			const drift = Date.now() - expected;
-			expected   += tickMs;
+			expected += tickMs;
 			this.tickInterval = setTimeout(loop, Math.max(0, tickMs - drift));
 		};
 
@@ -124,7 +124,7 @@ export class GameRoom {
 	_tick() {
 		if (!this.isActive || !this.player1 || !this.player2) return;
 
-		const now       = Date.now();
+		const now = Date.now();
 		const deltaTime = Math.min((now - this.lastTickTime) / 1000, 0.05);
 
 		this.lastTickTime = now;
@@ -159,7 +159,7 @@ export class GameRoom {
 		if (!this.player1 || !this.player2) return;
 
 		const message = {
-			type:      'game_state',
+			type: 'game_state',
 			timestamp: Date.now(),
 			ball: {
 				position: {
@@ -186,7 +186,7 @@ export class GameRoom {
 		const scorer = this.gameState.score.player1 > previousScore.player1 ? 1 : 2;
 
 		const message = {
-			type:   'goal_scored',
+			type: 'goal_scored',
 			scorer,
 			score: {
 				player1: this.gameState.score.player1,
@@ -208,7 +208,7 @@ export class GameRoom {
 		const winner = this.gameState.score.player1 >= this.gameState.maxScore ? 1 : 2;
 
 		const message = {
-			type:  'game_over',
+			type: 'game_over',
 			winner,
 			finalScore: {
 				player1: this.gameState.score.player1,
@@ -224,13 +224,11 @@ export class GameRoom {
 		);
 
 		this.onMatchResult?.({
-			player1Id:    parseInt(this.player1.id),
-			player2Id:    parseInt(this.player2.id),
+			player1Id: parseInt(this.player1.id),
+			player2Id: parseInt(this.player2.id),
 			player1Score: this.gameState.score.player1,
 			player2Score: this.gameState.score.player2,
-			winnerId:     winner === 1
-				? parseInt(this.player1.id)
-				: parseInt(this.player2.id),
+			winnerId: winner === 1 ? parseInt(this.player1.id) : parseInt(this.player2.id),
 		});
 
 		this._finalizeGame();
@@ -248,14 +246,14 @@ export class GameRoom {
 			const p1 = this.player1;
 			const p2 = this.player2;
 			if (p1 || p2) {
-				const winner  = p1 ?? p2;
+				const winner = p1 ?? p2;
 				if (winner._opponentId) {
 					this.onMatchResult?.({
-						player1Id:    parseInt(winner.id),
-						player2Id:    parseInt(winner._opponentId),
+						player1Id: parseInt(winner.id),
+						player2Id: parseInt(winner._opponentId),
 						player1Score: this.gameState.score[p1 ? 'player1' : 'player2'],
 						player2Score: this.gameState.score[p1 ? 'player2' : 'player1'],
-						winnerId:     parseInt(winner.id),
+						winnerId: parseInt(winner.id),
 					});
 				}
 			}

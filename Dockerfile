@@ -32,8 +32,6 @@ RUN mkdir -p certs && openssl req -x509 -newkey rsa:2048 -nodes \
     -days 3650 \
     -subj "/C=TR/ST=Kocaeli/L=Gebze/O=ft_transcendence/CN=localhost"
 
-RUN chmod +x start.sh
-
 EXPOSE 4000
 
-CMD ["./start.sh"]
+CMD ["sh", "-c", "node srcs/db/migrate.js && npm run start"]
