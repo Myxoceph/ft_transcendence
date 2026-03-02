@@ -10,48 +10,52 @@
 
 import { Color3, MeshBuilder, StandardMaterial, Vector3 } from '@babylonjs/core';
 
-import { CollisionComponent, CollisionLayer	} from './engine/ecs/components/CollisionComponent.js';
-import { TransformComponent					} from './engine/ecs/components/TransformComponent.js';
-import { VelocityComponent					} from './engine/ecs/components/VelocityComponent.js';
-import { InputComponent						} from './engine/ecs/components/InputComponent.js';
-import { MeshComponent						} from './engine/ecs/components/MeshComponent.js';
+import { CollisionComponent, CollisionLayer } from './engine/ecs/components/CollisionComponent.js';
+import { TransformComponent } from './engine/ecs/components/TransformComponent.js';
+import { VelocityComponent } from './engine/ecs/components/VelocityComponent.js';
+import { InputComponent } from './engine/ecs/components/InputComponent.js';
+import { MeshComponent } from './engine/ecs/components/MeshComponent.js';
 
-import { CollisionSystem, CollisionEvent	} from './engine/ecs/systems/CollisionSystem.js';
-import { MovementSystem						} from './engine/ecs/systems/MovementSystem.js';
-import { RenderSystem						} from './engine/ecs/systems/RenderSystem.js';
-import { InputSystem						} from './engine/ecs/systems/InputSystem.js';
+import { CollisionSystem, CollisionEvent } from './engine/ecs/systems/CollisionSystem.js';
+import { MovementSystem } from './engine/ecs/systems/MovementSystem.js';
+import { RenderSystem } from './engine/ecs/systems/RenderSystem.js';
+import { InputSystem } from './engine/ecs/systems/InputSystem.js';
 
-import { World 								} from './engine/ecs/core/World.js';
+import { World } from './engine/ecs/core/World.js';
 
-import { GameStateManager					} from './engine/game/GameStateManager.js';
-import { GameManager						} from './engine/game/GameManager.js';
+import { GameStateManager } from './engine/game/GameStateManager.js';
+import { GameManager } from './engine/game/GameManager.js';
 
-import { GameEngine							} from './engine/core/GameEngine.js';
-import { SceneManager						} from './engine/render/SceneManager.js';
-import { CollisionDetection					} from './engine/physics/CollisionDetection.js';
+import { GameEngine } from './engine/core/GameEngine.js';
+import { SceneManager } from './engine/render/SceneManager.js';
+import { CollisionDetection } from './engine/physics/CollisionDetection.js';
 
 // ─── Oyun sabitleri ────────────────────────────────────────────────────────────
 
-const ARENA_WIDTH  = 20;
+const ARENA_WIDTH = 20;
 const ARENA_HEIGHT = 12;
 
 // ─── Bridge state ──────────────────────────────────────────────────────────────
 
 let engineInstance: GameEngine | null = null;
-let isInitialized  = false;
+let isInitialized = false;
 
 // ─── Yardımcı: UI'ya skor gönder ──────────────────────────────────────────────
 
 function emitScore(player: 1 | 2, score: number): void {
-	window.dispatchEvent(new CustomEvent('pong:score', {
-		detail: { player, score }
-	}));
+	window.dispatchEvent(
+		new CustomEvent('pong:score', {
+			detail: { player, score },
+		})
+	);
 }
 
 function emitGameOver(winner: string): void {
-	window.dispatchEvent(new CustomEvent('pong:gameOver', {
-		detail: { winner }
-	}));
+	window.dispatchEvent(
+		new CustomEvent('pong:gameOver', {
+			detail: { winner },
+		})
+	);
 }
 
 // ─── Yardımcı: event.key → event.code dönüşümü ───────────────────────────────
@@ -69,12 +73,16 @@ function toEventCode(key: string): string {
 
 // ─── Oyunu başlat ─────────────────────────────────────────────────────────────
 
-function initGame(player1Name: string, player2Name: string, settings?: Record<string, unknown>): void {
+function initGame(
+	player1Name: string,
+	player2Name: string,
+	settings?: Record<string, unknown>
+): void {
 	if (isInitialized) {
 		// Önceki instance'ı tam temizle
 		engineInstance?.dispose();
 		engineInstance = null;
-		isInitialized  = false;
+		isInitialized = false;
 	}
 
 	// Singleton'ları sıfırla, eski callback'leri temizle
@@ -92,9 +100,9 @@ function initGame(player1Name: string, player2Name: string, settings?: Record<st
 
 	// ── Motor ────────────────────────────────────────────────────
 	const engine = new GameEngine({
-		canvasId : 'gameCanvas',
+		canvasId: 'gameCanvas',
 		antialias: true,
-		targetFPS: 60
+		targetFPS: 60,
 	});
 	engineInstance = engine;
 
@@ -104,13 +112,13 @@ function initGame(player1Name: string, player2Name: string, settings?: Record<st
 	const scene = sceneManager.getScene();
 
 	// ── Yöneticiler ──────────────────────────────────────────────
-	const gameManager  = GameManager.getInstance();
+	const gameManager = GameManager.getInstance();
 	GameStateManager.getInstance(); // motoru aktif tut
 
 	gameManager.initialize({
-		maxScore   : 7,
-		ballSpeed  : 7,
-		paddleSpeed: settings?.paddleSpeed as number ?? 8
+		maxScore: 7,
+		ballSpeed: 7,
+		paddleSpeed: (settings?.paddleSpeed as number) ?? 8,
 	});
 
 	// ── Skor callback'i — UI'ya ilet ────────────────────────────
@@ -133,96 +141,124 @@ function initGame(player1Name: string, player2Name: string, settings?: Record<st
 	world.addSystem(new CollisionSystem());
 
 	const collisionSystem = world.getSystem('CollisionSystem') as CollisionSystem;
-	const config          = gameManager.getConfig();
-	const BALL_SPEED      = config.ballSpeed;
+	const config = gameManager.getConfig();
+	const BALL_SPEED = config.ballSpeed;
 
 	// ── Zemin ─────────────────────────────────────────────────────
-	const ground          = MeshBuilder.CreateGround('ground', { width: ARENA_WIDTH, height: ARENA_HEIGHT }, scene);
-	const groundMat       = new StandardMaterial('groundMat', scene);
+	const ground = MeshBuilder.CreateGround(
+		'ground',
+		{ width: ARENA_WIDTH, height: ARENA_HEIGHT },
+		scene
+	);
+	const groundMat = new StandardMaterial('groundMat', scene);
 	groundMat.diffuseColor = new Color3(0.05, 0.02, 0.1);
-	ground.material        = groundMat;
+	ground.material = groundMat;
 
 	// ── Duvarlar ──────────────────────────────────────────────────
-	const wallMat          = new StandardMaterial('wallMat', scene);
-	wallMat.diffuseColor   = new Color3(0.4, 0.2, 0.6);
-	wallMat.emissiveColor  = new Color3(0.1, 0.05, 0.2);
+	const wallMat = new StandardMaterial('wallMat', scene);
+	wallMat.diffuseColor = new Color3(0.4, 0.2, 0.6);
+	wallMat.emissiveColor = new Color3(0.1, 0.05, 0.2);
 
 	function makeWall(name: string, z: number) {
-		const mesh        = MeshBuilder.CreateBox(name, { width: ARENA_WIDTH, height: 1, depth: 0.5 }, scene);
-		mesh.material     = wallMat;
-		const entity      = world.createEntity(name);
+		const mesh = MeshBuilder.CreateBox(name, { width: ARENA_WIDTH, height: 1, depth: 0.5 }, scene);
+		mesh.material = wallMat;
+		const entity = world.createEntity(name);
 		entity.addComponent(new TransformComponent(new Vector3(0, 0.5, z)));
 		entity.addComponent(new MeshComponent(mesh));
-		entity.addComponent(new CollisionComponent(
-			new Vector3(ARENA_WIDTH, 1, 0.5),
-			CollisionLayer.Wall, CollisionLayer.Ball, false, true
-		));
+		entity.addComponent(
+			new CollisionComponent(
+				new Vector3(ARENA_WIDTH, 1, 0.5),
+				CollisionLayer.Wall,
+				CollisionLayer.Ball,
+				false,
+				true
+			)
+		);
 		entity.addComponent(new VelocityComponent());
 		return entity;
 	}
-	makeWall('TopWall',    -ARENA_HEIGHT / 2);
+	makeWall('TopWall', -ARENA_HEIGHT / 2);
 	makeWall('BottomWall', +ARENA_HEIGHT / 2);
 
 	// ── Paddle 1 (W/S) ───────────────────────────────────────────
-	const p1Key     = toEventCode(settings?.player1Up   as string ?? 'w');
-	const p1KeyDown = toEventCode(settings?.player1Down as string ?? 's');
+	const p1Key = toEventCode((settings?.player1Up as string) ?? 'w');
+	const p1KeyDown = toEventCode((settings?.player1Down as string) ?? 's');
 
-	const paddle1Mesh            = MeshBuilder.CreateBox('paddle1', { width: 0.5, height: 1, depth: 3 }, scene);
-	const paddle1Mat             = new StandardMaterial('paddle1Mat', scene);
-	paddle1Mat.diffuseColor      = new Color3(0.2, 0.6, 1);
-	paddle1Mat.emissiveColor     = new Color3(0.05, 0.2, 0.5);
-	paddle1Mesh.material         = paddle1Mat;
+	const paddle1Mesh = MeshBuilder.CreateBox('paddle1', { width: 0.5, height: 1, depth: 3 }, scene);
+	const paddle1Mat = new StandardMaterial('paddle1Mat', scene);
+	paddle1Mat.diffuseColor = new Color3(0.2, 0.6, 1);
+	paddle1Mat.emissiveColor = new Color3(0.05, 0.2, 0.5);
+	paddle1Mesh.material = paddle1Mat;
 
-	const paddle1Entity          = world.createEntity('Player1Paddle');
+	const paddle1Entity = world.createEntity('Player1Paddle');
 	paddle1Entity.addComponent(new TransformComponent(new Vector3(-ARENA_WIDTH / 2 + 1, 0.5, 0)));
 	paddle1Entity.addComponent(new VelocityComponent());
 	paddle1Entity.addComponent(new MeshComponent(paddle1Mesh));
-	paddle1Entity.addComponent(new InputComponent({ vertical: { negative: p1KeyDown, positive: p1Key } }));
-	paddle1Entity.addComponent(new CollisionComponent(
-		new Vector3(0.5, 1, 3), CollisionLayer.Player, CollisionLayer.Ball, false, true
-	));
+	paddle1Entity.addComponent(
+		new InputComponent({ vertical: { negative: p1KeyDown, positive: p1Key } })
+	);
+	paddle1Entity.addComponent(
+		new CollisionComponent(
+			new Vector3(0.5, 1, 3),
+			CollisionLayer.Player,
+			CollisionLayer.Ball,
+			false,
+			true
+		)
+	);
 
 	// ── Paddle 2 (↑/↓) ───────────────────────────────────────────
-	const p2Key     = settings?.player2Up   as string ?? 'ArrowUp';
-	const p2KeyDown = settings?.player2Down as string ?? 'ArrowDown';
+	const p2Key = (settings?.player2Up as string) ?? 'ArrowUp';
+	const p2KeyDown = (settings?.player2Down as string) ?? 'ArrowDown';
 
-	const paddle2Mesh            = MeshBuilder.CreateBox('paddle2', { width: 0.5, height: 1, depth: 3 }, scene);
-	const paddle2Mat             = new StandardMaterial('paddle2Mat', scene);
-	paddle2Mat.diffuseColor      = new Color3(1, 0.3, 0.3);
-	paddle2Mat.emissiveColor     = new Color3(0.5, 0.05, 0.05);
-	paddle2Mesh.material         = paddle2Mat;
+	const paddle2Mesh = MeshBuilder.CreateBox('paddle2', { width: 0.5, height: 1, depth: 3 }, scene);
+	const paddle2Mat = new StandardMaterial('paddle2Mat', scene);
+	paddle2Mat.diffuseColor = new Color3(1, 0.3, 0.3);
+	paddle2Mat.emissiveColor = new Color3(0.5, 0.05, 0.05);
+	paddle2Mesh.material = paddle2Mat;
 
-	const paddle2Entity          = world.createEntity('Player2Paddle');
+	const paddle2Entity = world.createEntity('Player2Paddle');
 	paddle2Entity.addComponent(new TransformComponent(new Vector3(+ARENA_WIDTH / 2 - 1, 0.5, 0)));
 	paddle2Entity.addComponent(new VelocityComponent());
 	paddle2Entity.addComponent(new MeshComponent(paddle2Mesh));
-	paddle2Entity.addComponent(new InputComponent({ vertical: { negative: p2KeyDown, positive: p2Key } }));
-	paddle2Entity.addComponent(new CollisionComponent(
-		new Vector3(0.5, 1, 3), CollisionLayer.Player, CollisionLayer.Ball, false, true
-	));
+	paddle2Entity.addComponent(
+		new InputComponent({ vertical: { negative: p2KeyDown, positive: p2Key } })
+	);
+	paddle2Entity.addComponent(
+		new CollisionComponent(
+			new Vector3(0.5, 1, 3),
+			CollisionLayer.Player,
+			CollisionLayer.Ball,
+			false,
+			true
+		)
+	);
 
 	// ── Top ───────────────────────────────────────────────────────
-	const ballMesh           = MeshBuilder.CreateSphere('ball', { diameter: 0.8 }, scene);
-	const ballMat            = new StandardMaterial('ballMat', scene);
-	ballMat.diffuseColor     = new Color3(1, 0.9, 0.2);
-	ballMat.emissiveColor    = new Color3(0.8, 0.7, 0.05);
-	ballMesh.material        = ballMat;
+	const ballMesh = MeshBuilder.CreateSphere('ball', { diameter: 0.8 }, scene);
+	const ballMat = new StandardMaterial('ballMat', scene);
+	ballMat.diffuseColor = new Color3(1, 0.9, 0.2);
+	ballMat.emissiveColor = new Color3(0.8, 0.7, 0.05);
+	ballMesh.material = ballMat;
 
-	const ballEntity         = world.createEntity('Ball');
+	const ballEntity = world.createEntity('Ball');
 	ballEntity.addComponent(new TransformComponent(new Vector3(0, 0.5, 0)));
 	ballEntity.addComponent(new MeshComponent(ballMesh));
 	ballEntity.addComponent(new VelocityComponent(new Vector3(BALL_SPEED, 0, BALL_SPEED * 0.5)));
-	ballEntity.addComponent(new CollisionComponent(
-		new Vector3(0.8, 0.8, 0.8),
-		CollisionLayer.Ball, CollisionLayer.Player | CollisionLayer.Wall
-	));
+	ballEntity.addComponent(
+		new CollisionComponent(
+			new Vector3(0.8, 0.8, 0.8),
+			CollisionLayer.Ball,
+			CollisionLayer.Player | CollisionLayer.Wall
+		)
+	);
 
 	collisionSystem.registerCollisionCallback(ballEntity.id, (event: CollisionEvent) => {
 		const ballVel = ballEntity.getComponent<VelocityComponent>('Velocity');
 		if (!ballVel) return;
 
 		const isBallA = event.entityA.id === ballEntity.id;
-		const dot     = Vector3.Dot(ballVel.linear, event.normal);
+		const dot = Vector3.Dot(ballVel.linear, event.normal);
 		if (isBallA ? dot <= 0 : dot >= 0) return;
 
 		const reflected = CollisionDetection.reflect(ballVel.linear, event.normal);
@@ -234,7 +270,7 @@ function initGame(player1Name: string, player2Name: string, settings?: Record<st
 	// ── Top sıfırlama ─────────────────────────────────────────────
 	function resetBall(): void {
 		const t = ballEntity.getComponent<TransformComponent>('Transform');
-		const v = ballEntity.getComponent<VelocityComponent> ('Velocity');
+		const v = ballEntity.getComponent<VelocityComponent>('Velocity');
 		if (t && v) {
 			t.position.set(0, 0.5, 0);
 			v.linear.set(
@@ -295,10 +331,13 @@ let onlineWsCleanup: (() => void) | null = null;
 
 function initOnlineGame(playerName: string, token: string, inviteRoomId?: string): void {
 	if (isInitialized) {
-		if (onlineWsCleanup) { onlineWsCleanup(); onlineWsCleanup = null; }
+		if (onlineWsCleanup) {
+			onlineWsCleanup();
+			onlineWsCleanup = null;
+		}
 		engineInstance?.dispose();
 		engineInstance = null;
-		isInitialized  = false;
+		isInitialized = false;
 	}
 
 	const gm = GameManager.getInstance();
@@ -321,69 +360,77 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 
 	// Online state
 	let myPlayerNumber: 1 | 2 | null = null;
-	let opponentName                  = 'Opponent';
+	let opponentName = 'Opponent';
 	let lastState: { ballX: number; ballZ: number; p1z: number; p2z: number } | null = null;
 
 	// ── Zemin ──────────────────────────────────────────────────────
-	const ground    = MeshBuilder.CreateGround('ground', { width: ARENA_WIDTH, height: ARENA_HEIGHT }, scene);
+	const ground = MeshBuilder.CreateGround(
+		'ground',
+		{ width: ARENA_WIDTH, height: ARENA_HEIGHT },
+		scene
+	);
 	const groundMat = new StandardMaterial('groundMat', scene);
 	groundMat.diffuseColor = new Color3(0.05, 0.02, 0.1);
 	ground.material = groundMat;
 
 	// ── Duvarlar ───────────────────────────────────────────────────
 	const wallMat = new StandardMaterial('wallMat', scene);
-	wallMat.diffuseColor  = new Color3(0.4, 0.2, 0.6);
+	wallMat.diffuseColor = new Color3(0.4, 0.2, 0.6);
 	wallMat.emissiveColor = new Color3(0.1, 0.05, 0.2);
 	const makeW = (name: string, z: number) => {
 		const m = MeshBuilder.CreateBox(name, { width: ARENA_WIDTH, height: 1, depth: 0.5 }, scene);
 		m.position = new Vector3(0, 0.5, z);
 		m.material = wallMat;
 	};
-	makeW('TopWall',    -ARENA_HEIGHT / 2);
+	makeW('TopWall', -ARENA_HEIGHT / 2);
 	makeW('BottomWall', +ARENA_HEIGHT / 2);
 
 	// ── Paddle 1 (mavi) ─────────────────────────────────────────────
 	const p1Mesh = MeshBuilder.CreateBox('ol_paddle1', { width: 0.5, height: 1, depth: 3 }, scene);
-	const p1Mat  = new StandardMaterial('ol_paddle1Mat', scene);
-	p1Mat.diffuseColor  = new Color3(0.2, 0.6, 1);
+	const p1Mat = new StandardMaterial('ol_paddle1Mat', scene);
+	p1Mat.diffuseColor = new Color3(0.2, 0.6, 1);
 	p1Mat.emissiveColor = new Color3(0.05, 0.2, 0.5);
-	p1Mesh.material     = p1Mat;
-	p1Mesh.position     = new Vector3(-ARENA_WIDTH / 2 + 1, 0.5, 0);
+	p1Mesh.material = p1Mat;
+	p1Mesh.position = new Vector3(-ARENA_WIDTH / 2 + 1, 0.5, 0);
 
 	// ── Paddle 2 (kırmızı) ──────────────────────────────────────────
 	const p2Mesh = MeshBuilder.CreateBox('ol_paddle2', { width: 0.5, height: 1, depth: 3 }, scene);
-	const p2Mat  = new StandardMaterial('ol_paddle2Mat', scene);
-	p2Mat.diffuseColor  = new Color3(1, 0.3, 0.3);
+	const p2Mat = new StandardMaterial('ol_paddle2Mat', scene);
+	p2Mat.diffuseColor = new Color3(1, 0.3, 0.3);
 	p2Mat.emissiveColor = new Color3(0.5, 0.05, 0.05);
-	p2Mesh.material     = p2Mat;
-	p2Mesh.position     = new Vector3(+ARENA_WIDTH / 2 - 1, 0.5, 0);
+	p2Mesh.material = p2Mat;
+	p2Mesh.position = new Vector3(+ARENA_WIDTH / 2 - 1, 0.5, 0);
 
 	// ── Top ─────────────────────────────────────────────────────────
 	const ballMesh = MeshBuilder.CreateSphere('ol_ball', { diameter: 0.8 }, scene);
-	const ballMat  = new StandardMaterial('ol_ballMat', scene);
-	ballMat.diffuseColor  = new Color3(1, 0.9, 0.2);
+	const ballMat = new StandardMaterial('ol_ballMat', scene);
+	ballMat.diffuseColor = new Color3(1, 0.9, 0.2);
 	ballMat.emissiveColor = new Color3(0.8, 0.7, 0.05);
-	ballMesh.material     = ballMat;
-	ballMesh.position     = new Vector3(0, 0.5, 0);
+	ballMesh.material = ballMat;
+	ballMesh.position = new Vector3(0, 0.5, 0);
 
 	// ── Klavye input (W/S veya ↑/↓) ─────────────────────────────────
 	const pressedKeys = new Set<string>();
 	const getVerticalInput = (): number => {
-		const up   = pressedKeys.has('w') || pressedKeys.has('W') || pressedKeys.has('ArrowUp');
+		const up = pressedKeys.has('w') || pressedKeys.has('W') || pressedKeys.has('ArrowUp');
 		const down = pressedKeys.has('s') || pressedKeys.has('S') || pressedKeys.has('ArrowDown');
-		if (up && !down) return  1;
+		if (up && !down) return 1;
 		if (down && !up) return -1;
 		return 0;
 	};
-	const onKD = (e: KeyboardEvent) => { pressedKeys.add(e.key); };
-	const onKU = (e: KeyboardEvent) => { pressedKeys.delete(e.key); };
+	const onKD = (e: KeyboardEvent) => {
+		pressedKeys.add(e.key);
+	};
+	const onKU = (e: KeyboardEvent) => {
+		pressedKeys.delete(e.key);
+	};
 	window.addEventListener('keydown', onKD);
-	window.addEventListener('keyup',   onKU);
+	window.addEventListener('keyup', onKU);
 
 	// ── Render döngüsü: sunucudan gelen konumları uygula ────────────
 	engine.registerUpdateCallback((_dt: number) => {
 		if (!lastState) return;
-		ballMesh.position.set(lastState.ballX, 0.5,  lastState.ballZ);
+		ballMesh.position.set(lastState.ballX, 0.5, lastState.ballZ);
 		p1Mesh.position.z = lastState.p1z;
 		p2Mesh.position.z = lastState.p2z;
 	});
@@ -419,14 +466,21 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 		try {
 			const msg = JSON.parse(ev.data as string);
 			switch (msg.type) {
-				case 'welcome': break;
+				case 'welcome':
+					break;
 
 				case 'match_found':
 					myPlayerNumber = msg.playerNumber as 1 | 2;
-					opponentName   = msg.opponentName ?? 'Opponent';
-					window.dispatchEvent(new CustomEvent('pong:online:matchFound', {
-						detail: { playerNumber: myPlayerNumber, opponentName, opponentId: msg.opponentId ?? null }
-					}));
+					opponentName = msg.opponentName ?? 'Opponent';
+					window.dispatchEvent(
+						new CustomEvent('pong:online:matchFound', {
+							detail: {
+								playerNumber: myPlayerNumber,
+								opponentName,
+								opponentId: msg.opponentId ?? null,
+							},
+						})
+					);
 					break;
 
 				case 'both_ready':
@@ -437,14 +491,15 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 					lastState = {
 						ballX: msg.ball.position.x,
 						ballZ: msg.ball.position.z,
-						p1z:   msg.paddle1.z,
-						p2z:   msg.paddle2.z,
+						p1z: msg.paddle1.z,
+						p2z: msg.paddle2.z,
 					};
 					emitScore(1, msg.score.player1);
 					emitScore(2, msg.score.player2);
 					break;
 
-				case 'goal_scored': break; // skor game_state ile güncelleniyor
+				case 'goal_scored':
+					break; // skor game_state ile güncelleniyor
 
 				case 'game_over': {
 					const p1Name = myPlayerNumber === 1 ? playerName : opponentName;
@@ -454,9 +509,12 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 					// tournament_bracket_update / tournament_finished can arrive.
 					// The WS will be properly closed by pong:stop when
 					// the user navigates away from the game screen.
-					if (inputTick) { clearInterval(inputTick); inputTick = null; }
+					if (inputTick) {
+						clearInterval(inputTick);
+						inputTick = null;
+					}
 					window.removeEventListener('keydown', onKD);
-					window.removeEventListener('keyup',   onKU);
+					window.removeEventListener('keyup', onKU);
 					window.removeEventListener('pong:online:playerReady', onPlayerReady);
 					break;
 				}
@@ -467,7 +525,9 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 
 				case 'error':
 					console.error('[OnlineGame]', msg.message);
-					window.dispatchEvent(new CustomEvent('pong:online:error', { detail: { message: msg.message } }));
+					window.dispatchEvent(
+						new CustomEvent('pong:online:error', { detail: { message: msg.message } })
+					);
 					doCleanup();
 					break;
 
@@ -480,19 +540,28 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 					window.dispatchEvent(new CustomEvent(`pong:ws:${msg.type}`, { detail: msg }));
 					break;
 			}
-		} catch (e) { console.error('[OnlineGame] parse error:', e); }
+		} catch (e) {
+			console.error('[OnlineGame] parse error:', e);
+		}
 	};
 
-	ws.onclose = () => { doCleanup(); };
+	ws.onclose = () => {
+		doCleanup();
+	};
 	ws.onerror = () => {
-		window.dispatchEvent(new CustomEvent('pong:online:error', { detail: { message: 'Connection failed' } }));
+		window.dispatchEvent(
+			new CustomEvent('pong:online:error', { detail: { message: 'Connection failed' } })
+		);
 		doCleanup();
 	};
 
 	function doCleanup() {
-		if (inputTick) { clearInterval(inputTick); inputTick = null; }
+		if (inputTick) {
+			clearInterval(inputTick);
+			inputTick = null;
+		}
 		window.removeEventListener('keydown', onKD);
-		window.removeEventListener('keyup',   onKU);
+		window.removeEventListener('keyup', onKU);
 		window.removeEventListener('pong:online:playerReady', onPlayerReady);
 		if (ws.readyState !== WebSocket.CLOSED && ws.readyState !== WebSocket.CLOSING) ws.close();
 	}
@@ -508,14 +577,16 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 // ─── UI event dinleyicileri ────────────────────────────────────────────────────
 
 window.addEventListener('pong:start', (e: Event) => {
-	const detail = (e as CustomEvent<{
-		mode?    : string;
-		player1? : string;
-		player2? : string;
-		playerName? : string;
-		token?   : string;
-		settings?: Record<string, unknown>;
-	}>).detail;
+	const detail = (
+		e as CustomEvent<{
+			mode?: string;
+			player1?: string;
+			player2?: string;
+			playerName?: string;
+			token?: string;
+			settings?: Record<string, unknown>;
+		}>
+	).detail;
 
 	if (detail.mode === 'online') {
 		initOnlineGame(detail.playerName ?? 'Player', detail.token ?? '', (detail as any).inviteRoomId);
@@ -537,11 +608,14 @@ window.addEventListener('pong:resume', () => {
 });
 
 window.addEventListener('pong:stop', () => {
-	if (onlineWsCleanup) { onlineWsCleanup(); onlineWsCleanup = null; }
+	if (onlineWsCleanup) {
+		onlineWsCleanup();
+		onlineWsCleanup = null;
+	}
 	if (isInitialized) {
 		engineInstance?.dispose();
 		engineInstance = null;
-		isInitialized  = false;
+		isInitialized = false;
 		const gm = GameManager.getInstance();
 		gm.clearCallbacks();
 		gm.reset();
