@@ -35,7 +35,7 @@ export class ProfileScreen {
     ].join(' ');
 
     const overlay = document.createElement('div');
-    overlay.className = 'absolute inset-0 pointer-events-none scanlines opacity-30';
+    overlay.className = 'absolute inset-0 pointer-events-none opacity-30';
     this.element.appendChild(overlay);
 
     const card = document.createElement('div');

@@ -34,7 +34,6 @@ export class MenuScreen {
       'flex', 'flex-col', 'items-center', 'justify-center',
       'overflow-hidden',
       'bg-[#1F1135]',
-      'scanlines',
     ].join(' ');
 
     this.canvas = document.createElement('canvas');

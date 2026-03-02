@@ -30,7 +30,6 @@ export class SettingsScreen {
       'flex', 'flex-col',
       'bg-[#1F1135]',
       'overflow-y-auto',
-      'scanlines',
     ].join(' ');
 
     const wrap = document.createElement('div');
@@ -63,11 +62,6 @@ export class SettingsScreen {
       this.buildToggle(i18n.t('settings_scanlines'), 'scanlines'),
       this.buildToggle(i18n.t('settings_crt'), 'crtEffect'),
       this.buildFullscreenRow(),
-    ]));
-
-    wrap.appendChild(this.buildSection(i18n.t('settings_audio'), [
-      this.buildSlider(i18n.t('settings_sfx'), 'sfxVolume', 0, 100),
-      this.buildSlider(i18n.t('settings_music'), 'musicVolume', 0, 100),
     ]));
 
     wrap.appendChild(this.buildSection(i18n.t('settings_controls'), [
@@ -255,55 +249,6 @@ export class SettingsScreen {
     wrap.appendChild(track);
     wrap.appendChild(onLabel);
     return wrap;
-  }
-
-  private buildSlider(label: string, key: 'sfxVolume' | 'musicVolume', min: number, max: number): HTMLDivElement {
-    const row = document.createElement('div');
-    row.className = [
-      'flex', 'items-center', 'justify-between',
-      'px-4', 'py-3',
-      'border-b', 'border-purple-800/50',
-      'last:border-b-0',
-      'gap-4',
-    ].join(' ');
-
-    const labelEl = document.createElement('span');
-    labelEl.className = 'font-mono text-sm text-purple-300 flex-shrink-0';
-    labelEl.textContent = label;
-    row.appendChild(labelEl);
-
-    const sliderWrap = document.createElement('div');
-    sliderWrap.className = 'flex items-center gap-3 flex-1';
-
-    const input = document.createElement('input');
-    input.type = 'range';
-    input.min = String(min);
-    input.max = String(max);
-    input.value = String(this.settings[key] as number);
-    input.className = [
-      'flex-1',
-      'appearance-none',
-      'h-2',
-      'bg-purple-900',
-      'accent-purple-500',
-      'cursor-pointer',
-    ].join(' ');
-
-    const valueLabel = document.createElement('span');
-    valueLabel.className = 'font-pixel text-xs text-purple-300 w-8 text-right';
-    valueLabel.textContent = `${this.settings[key]}%`;
-
-    input.addEventListener('input', () => {
-      const val = parseInt(input.value, 10);
-      (this.settings as unknown as Record<string, unknown>)[key] = val;
-      valueLabel.textContent = `${val}%`;
-    });
-
-    sliderWrap.appendChild(input);
-    sliderWrap.appendChild(valueLabel);
-    row.appendChild(sliderWrap);
-
-    return row;
   }
 
   private buildKeyBind(label: string, key: keyof GameSettings): HTMLDivElement {
