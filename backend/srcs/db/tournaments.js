@@ -225,6 +225,7 @@ export function getUserTournamentHistory(userId) {
 		JOIN tournaments t ON t.id = tp.tournament_id
 		LEFT JOIN users uw ON uw.id = t.winner_id
 		WHERE tp.user_id = ?
+		  AND t.status IN ('active', 'finished')
 		ORDER BY t.created_at DESC
 	`
 		)

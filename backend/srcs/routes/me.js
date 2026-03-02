@@ -255,7 +255,12 @@ export default async function meRoutes(fastify) {
 			const userId = request.user.id;
 			const { currentPassword, newPassword } = request.body;
 
-			const user = getUserByEmail(request.user.email);
+			const user = getUserById(userId);
+
+			if (!user) {
+				reply.code(404);
+				return { error: 'User not found' };
+			}
 
 			if (!user.password_hash) {
 				reply.code(400);

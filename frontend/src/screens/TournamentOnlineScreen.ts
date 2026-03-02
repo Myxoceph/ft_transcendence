@@ -276,14 +276,14 @@ export class TournamentOnlineScreen {
 		let selectedSize = 4;
 		const sizeButtons: HTMLButtonElement[] = [];
 
-		[2, 4, 8].forEach((n) => {
+		[4, 8, 16].forEach((n) => {
 			const btn = document.createElement('button');
 			btn.textContent = `${n}`;
 			btn.className = this._sizeBtnClass(n === selectedSize);
 			btn.addEventListener('click', () => {
 				selectedSize = n;
 				sizeButtons.forEach((b, i) => {
-					b.className = this._sizeBtnClass([2, 4, 8][i] === selectedSize);
+					b.className = this._sizeBtnClass([4, 8, 16][i] === selectedSize);
 				});
 			});
 			sizeButtons.push(btn);

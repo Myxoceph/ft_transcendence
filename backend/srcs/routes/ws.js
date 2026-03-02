@@ -530,9 +530,9 @@ function handleTournamentCreate(userId, name, size) {
 		);
 		return;
 	}
-	if (![2, 4, 8].includes(size)) {
+	if (![4, 8, 16].includes(size)) {
 		socket.send(
-			JSON.stringify({ type: 'tournament_error', message: 'Tournament size must be 2, 4, or 8' })
+			JSON.stringify({ type: 'tournament_error', message: 'Tournament size must be 4, 8, or 16' })
 		);
 		return;
 	}

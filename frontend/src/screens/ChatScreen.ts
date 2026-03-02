@@ -1111,7 +1111,6 @@ export class ChatScreen {
 			'relative w-36 h-36 rounded-full',
 			'border-4 border-cyan-600',
 			'shadow-[0_0_30px_rgba(6,182,212,0.5)]',
-			'overflow-hidden',
 		].join(' ');
 		const avInner = this.buildAvatar(me.avatar_url, me.username ?? me.email, 'w-full h-full');
 		avInner.className = 'w-full h-full rounded-full overflow-hidden';
@@ -1299,7 +1298,6 @@ export class ChatScreen {
 			'relative w-36 h-36 rounded-full',
 			'border-4 border-purple-600',
 			'shadow-[0_0_30px_rgba(147,51,234,0.5)]',
-			'overflow-hidden',
 		].join(' ');
 		const avInner = this.buildAvatar(f.avatar_url, f.username ?? 'U', 'w-full h-full');
 		avInner.className = 'w-full h-full rounded-full overflow-hidden';
@@ -1578,7 +1576,17 @@ export class ChatScreen {
 		oppName.className = 'font-mono text-[10px] text-purple-300 truncate';
 		oppName.textContent = m.opponent_username ?? `#${m.opponent_id}`;
 
-		left.append(modeTag, oppName);
+		const dateEl = document.createElement('span');
+		dateEl.className = 'font-mono text-[9px] text-purple-600';
+		dateEl.textContent = m.played_at
+			? new Date(m.played_at).toLocaleDateString(undefined, {
+					year: 'numeric',
+					month: 'short',
+					day: 'numeric',
+				})
+			: '';
+
+		left.append(modeTag, oppName, dateEl);
 
 		const right = document.createElement('div');
 		right.className = 'flex items-center gap-2 flex-shrink-0';
