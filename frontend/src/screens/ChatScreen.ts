@@ -133,6 +133,9 @@ export class ChatScreen {
 			ChatService.on<FriendEvent>('friend:accepted', () => {
 				this.loadFriends().catch(() => {});
 			}),
+			state.on('friendsVersion', () => {
+				this.loadFriends().catch(() => {});
+			}),
 			ChatService.on('connected', () => {
 				if (this.connBadgeEl) this.updateConnBadge(this.connBadgeEl);
 			}),

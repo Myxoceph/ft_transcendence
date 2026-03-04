@@ -127,8 +127,15 @@ async function boot(): Promise<void> {
     });
 
     ChatService.on<import('./utils/ChatService.js').FriendEvent>('friend:request', () => {
-      state.set('pendingRequestCount', state.get('pendingRequestCount') + 1);
+      apiGetFriendRequests().then(({ incoming }) => {
+        state.set('pendingRequestCount', incoming.length);
+      }).catch(() => {});
       showFriendRequestToast();
+    });
+
+    ChatService.on<import('./utils/ChatService.js').FriendEvent>('friend:accepted', () => {
+      // Notify any screen that the friends list changed
+      state.set('friendsVersion', (state.get('friendsVersion') ?? 0) + 1);
     });
 
     ChatService.on<GameInviteEvent>('game_invite', (data) => {

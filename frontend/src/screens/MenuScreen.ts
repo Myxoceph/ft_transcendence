@@ -2,7 +2,7 @@ import { Router } from '../core/Router.js';
 import { state } from '../core/StateManager.js';
 import { Button } from '../components/Button.js';
 import { animLoop } from '../utils/dom.js';
-import { clearToken, BASE_URL, apiGetUnreadCount } from '../utils/api.js';
+import { clearToken, BASE_URL, apiGetUnreadCount, apiGetFriendRequests } from '../utils/api.js';
 import { i18n } from '../core/i18n.js';
 
 export class MenuScreen {
@@ -316,6 +316,12 @@ export class MenuScreen {
 				}
 			};
 			updateReqDot(state.get('pendingRequestCount'));
+			apiGetFriendRequests()
+				.then(({ incoming }) => {
+					state.set('pendingRequestCount', incoming.length);
+					updateReqDot(incoming.length);
+				})
+				.catch(() => {});
 			this._unsubPending = state.on('pendingRequestCount', updateReqDot);
 
 			const settingsBtn = new Button({

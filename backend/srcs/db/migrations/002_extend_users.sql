@@ -1,0 +1,17 @@
+ALTER TABLE users
+ADD COLUMN username TEXT;
+
+ALTER TABLE users
+ADD COLUMN avatar_url TEXT;
+
+ALTER TABLE users
+ADD COLUMN two_fa_enabled INTEGER DEFAULT 0;
+
+ALTER TABLE users
+ADD COLUMN two_fa_secret TEXT;
+
+ALTER TABLE users
+ADD COLUMN status TEXT DEFAULT 'offline';
+
+ALTER TABLE users
+ADD COLUMN language TEXT NOT NULL DEFAULT 'en';

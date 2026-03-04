@@ -15,7 +15,7 @@ import {
 	updateParticipantPlacement,
 } from '../db/tournaments.js';
 
-const connectedUsers = new Map();
+export const connectedUsers = new Map();
 
 const waitingPlayers = [];
 const gameRooms = new Map();

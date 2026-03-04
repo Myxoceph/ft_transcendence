@@ -75,6 +75,7 @@ export interface AppState {
 	authUser: AuthUser | null;
 	unreadCount: number;
 	pendingRequestCount: number;
+	friendsVersion: number;
 	inviteRoomId: string | null;
 	onlineTournament: OnlineTournamentState | null;
 	tournamentMatch: TournamentMatchContext | null;
@@ -109,6 +110,7 @@ export class StateManager {
 		authUser: null,
 		unreadCount: 0,
 		pendingRequestCount: 0,
+		friendsVersion: 0,
 		inviteRoomId: null,
 		onlineTournament: null,
 		tournamentMatch: null,
