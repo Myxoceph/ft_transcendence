@@ -11,6 +11,7 @@ export class MenuScreen {
 	private cancelAnim: (() => void) | null = null;
 	private keyHandler: ((e: KeyboardEvent) => void) | null = null;
 	_unsubUnread: (() => void) | null = null;
+	_unsubPending: (() => void) | null = null;
 	private _unsubI18n: (() => void) | null = null;
 	private _container: HTMLElement | null = null;
 	private stars: Star[] = [];
@@ -159,6 +160,8 @@ export class MenuScreen {
 		}
 		this._unsubUnread?.();
 		this._unsubUnread = null;
+		this._unsubPending?.();
+		this._unsubPending = null;
 		this._unsubI18n?.();
 		this._unsubI18n = null;
 		this.element.remove();
@@ -200,6 +203,8 @@ export class MenuScreen {
 		if (!menu) return;
 		this._unsubUnread?.();
 		this._unsubUnread = null;
+		this._unsubPending?.();
+		this._unsubPending = null;
 		menu.innerHTML = '';
 
 		if (this._inPlay) {
@@ -293,6 +298,25 @@ export class MenuScreen {
 				})
 				.catch(() => {});
 			this._unsubUnread = state.on('unreadCount', updateBadge);
+
+			// Friend request exclamation badge
+			const reqDot = document.createElement('span');
+			reqDot.id = 'social-req-dot';
+			reqDot.className =
+				'absolute top-0 left-0 -mt-1 -ml-1 w-[14px] h-[14px] rounded-full bg-yellow-400 text-[7px] font-pixel text-black items-center justify-center hidden';
+			reqDot.textContent = '!';
+			socialWrap.appendChild(reqDot);
+			const updateReqDot = (count: number) => {
+				if (count > 0) {
+					reqDot.classList.remove('hidden');
+					reqDot.classList.add('flex');
+				} else {
+					reqDot.classList.add('hidden');
+					reqDot.classList.remove('flex');
+				}
+			};
+			updateReqDot(state.get('pendingRequestCount'));
+			this._unsubPending = state.on('pendingRequestCount', updateReqDot);
 
 			const settingsBtn = new Button({
 				text: i18n.t('menu_settings'),

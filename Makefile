@@ -9,7 +9,9 @@ all: setup up
 
 setup:
 	@mkdir -p $(DIR_DB)
+	@chmod 777 $(DIR_DB)
 	@mkdir -p $(DIR_UPLOADS)
+	@chmod 777 $(DIR_UPLOADS)
 	@if [ ! -f .env ]; then \
 		cp .env.example .env; \
 		echo "DIKKAT: .env dosyasi olusturuldu. Lutfen icerigindeki sifreleri ayarlayin!"; \

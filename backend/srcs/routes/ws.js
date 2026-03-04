@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto';
 import jwt from 'jsonwebtoken';
 import { createMessage } from '../db/messages.js';
 import { getUserById, updateUserStatus } from '../db/users.js';
-import { getOnlineFriends } from '../db/friends.js';
+import { getOnlineFriends, isBlocked } from '../db/friends.js';
 import { Player } from '../game/Player.js';
 import { GameRoom } from '../game/GameRoom.js';
 import { recordOnlineMatch } from '../db/stats.js';
@@ -202,6 +202,11 @@ export default async function wsRoutes(fastify) {
 			const recipient = getUserById(recipientId);
 			if (!recipient) {
 				senderSocket.send(JSON.stringify({ error: 'Recipient not found' }));
+				return;
+			}
+
+			if (isBlocked(senderId, recipientId)) {
+				senderSocket.send(JSON.stringify({ error: 'Cannot send message to this user' }));
 				return;
 			}
 
