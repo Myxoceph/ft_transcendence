@@ -7,7 +7,7 @@ import { SettingsScreen } from './screens/SettingsScreen.js';
 import { AuthScreen } from './screens/AuthScreen.js';
 import { ProfileScreen } from './screens/ProfileScreen.js';
 import { ChatScreen } from './screens/ChatScreen.js';
-import { isLoggedIn, apiGetMe, clearToken, apiGetUnreadCount } from './utils/api.js';
+import { isLoggedIn, apiGetMe, clearToken, apiGetUnreadCount, apiGetFriendRequests } from './utils/api.js';
 import { ChatService } from './utils/ChatService.js';
 import type { GameInviteEvent, GameInviteStartEvent, GameInviteDeclinedEvent, TournamentInviteEvent, TournamentMatchReadyEvent } from './utils/ChatService.js';
 import { i18n } from './core/i18n.js';
@@ -126,6 +126,18 @@ async function boot(): Promise<void> {
       }).catch(() => {});
     });
 
+    ChatService.on<import('./utils/ChatService.js').FriendEvent>('friend:request', () => {
+      apiGetFriendRequests().then(({ incoming }) => {
+        state.set('pendingRequestCount', incoming.length);
+      }).catch(() => {});
+      showFriendRequestToast();
+    });
+
+    ChatService.on<import('./utils/ChatService.js').FriendEvent>('friend:accepted', () => {
+      // Notify any screen that the friends list changed
+      state.set('friendsVersion', (state.get('friendsVersion') ?? 0) + 1);
+    });
+
     ChatService.on<GameInviteEvent>('game_invite', (data) => {
       showInviteToast(data.from_id, data.from_username);
     });
@@ -184,8 +196,13 @@ async function boot(): Promise<void> {
     });
 
     // Keep onlineTournament state fresh globally — bracket updates can arrive while on /game
+    // or after a reconnect. Navigate to tournament screen on reconnect (not during a game).
     ChatService.on('tournament_bracket_update', (data: any) => {
       state.set('onlineTournament', (data as any).tournament);
+      const path = router.getCurrentPath();
+      if (path !== '/tournament/online' && path !== '/game') {
+        router.navigate('/tournament/online');
+      }
     });
 
     ChatService.on('tournament_finished', (data: any) => {
@@ -241,14 +258,17 @@ async function boot(): Promise<void> {
   if (isLoggedIn()) {
     ChatService.connect();
     setupInviteListeners();
+    apiGetFriendRequests().then(({ incoming }) => state.set('pendingRequestCount', incoming.length)).catch(() => {});
   }
   state.on('authUser', (user) => {
     if (user) {
       ChatService.connect();
       setupInviteListeners();
+      apiGetFriendRequests().then(({ incoming }) => state.set('pendingRequestCount', incoming.length)).catch(() => {});
     } else {
       ChatService.disconnect();
       state.set('unreadCount', 0);
+      state.set('pendingRequestCount', 0);
     }
   });
 
@@ -369,6 +389,31 @@ function showDeclineToast(fromUsername: string): void {
   toast.textContent = `${fromUsername.toUpperCase()} DECLINED YOUR INVITE`;
   document.body.appendChild(toast);
   setTimeout(() => toast.remove(), 3000);
+}
+
+function showFriendRequestToast(): void {
+  // If the user is already on ChatScreen, it handles the update itself — skip the toast.
+  if (window.location.hash === '#/profile') return;
+
+  const existing = document.getElementById('friend-request-toast');
+  existing?.remove();
+
+  const toast = document.createElement('div');
+  toast.id = 'friend-request-toast';
+  toast.className = [
+    'fixed bottom-6 right-6 z-[9999]',
+    'bg-[#1a0d2e] border-2 border-purple-500',
+    'shadow-[0_0_20px_rgba(147,51,234,0.4)]',
+    'p-3 w-64 cursor-pointer',
+    'font-pixel text-[8px] text-purple-300 tracking-wide',
+  ].join(' ');
+  toast.textContent = '👤 NEW FRIEND REQUEST';
+  toast.addEventListener('click', () => {
+    toast.remove();
+    window.location.hash = '#/profile';
+  });
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 6000);
 }
 
 function showTournamentChampionToast(championUsername: string): void {

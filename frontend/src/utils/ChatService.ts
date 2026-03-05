@@ -280,6 +280,10 @@ class ChatServiceClass {
 		this._send({ type: 'tournament_start', tournamentId });
 	}
 
+	sendTournamentLeave(tournamentId: number): void {
+		this._send({ type: 'tournament_leave', tournamentId });
+	}
+
 	sendTournamentJoinMatch(tournamentId: number, matchId: string, roomId: string): void {
 		this._send({ type: 'tournament_join_match', tournamentId, matchId, roomId });
 	}

@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto';
 import jwt from 'jsonwebtoken';
 import { createMessage } from '../db/messages.js';
 import { getUserById, updateUserStatus } from '../db/users.js';
-import { getOnlineFriends } from '../db/friends.js';
+import { getOnlineFriends, isBlocked } from '../db/friends.js';
 import { Player } from '../game/Player.js';
 import { GameRoom } from '../game/GameRoom.js';
 import { recordOnlineMatch } from '../db/stats.js';
@@ -15,7 +15,7 @@ import {
 	updateParticipantPlacement,
 } from '../db/tournaments.js';
 
-const connectedUsers = new Map();
+export const connectedUsers = new Map();
 
 const waitingPlayers = [];
 const gameRooms = new Map();
@@ -23,7 +23,6 @@ const pongPlayers = new Map();
 const pendingInviteRooms = new Map();
 const pendingRematches = new Map();
 
-// tournamentId (number) → TournamentManager
 const activeTournaments = new Map();
 
 export default async function wsRoutes(fastify) {
@@ -92,6 +91,19 @@ export default async function wsRoutes(fastify) {
 			);
 		} catch (err) {
 			console.error('Error sending welcome message:', err);
+		}
+
+		// On reconnect, restore tournament bracket state if the user is a participant
+		for (const [, mgr] of activeTournaments) {
+			if (mgr.status === 'active' && mgr.participants.has(userId)) {
+				try {
+					socket.send(JSON.stringify({
+						type: 'tournament_bracket_update',
+						tournament: mgr.toPublicJSON(),
+					}));
+				} catch (_) { /* ignore */ }
+				break;
+			}
 		}
 
 		socket.on('message', (msg) => {
@@ -163,6 +175,10 @@ export default async function wsRoutes(fastify) {
 						handleTournamentStart(userId, data.tournamentId);
 						break;
 
+					case 'tournament_leave':
+						handleTournamentLeave(userId, data.tournamentId);
+						break;
+
 					case 'ping':
 						socket.send(JSON.stringify({ type: 'pong', timestamp: data.timestamp }));
 						break;
@@ -205,6 +221,11 @@ export default async function wsRoutes(fastify) {
 				return;
 			}
 
+			if (isBlocked(senderId, recipientId)) {
+				senderSocket.send(JSON.stringify({ error: 'Cannot send message to this user' }));
+				return;
+			}
+
 			const result = createMessage({
 				senderId,
 				recipientId,
@@ -238,16 +259,21 @@ export default async function wsRoutes(fastify) {
 
 			if (isActiveSocket) {
 				connectedUsers.delete(userId);
-				// Remove from any tournament lobby they were in
 				for (const [tid, mgr] of activeTournaments) {
-					if (mgr.status === 'lobby' && mgr.creatorId === userId) {
-						// Creator disconnected: cancel lobby
+					if (mgr.status !== 'lobby') continue;
+					if (mgr.creatorId === userId) {
+						// Creator left — cancel the whole lobby
 						broadcastToTournament(mgr, {
 							type: 'tournament_cancelled',
 							tournamentId: tid,
 							reason: 'Creator disconnected',
 						});
 						activeTournaments.delete(tid);
+					} else if (mgr.participants.has(userId)) {
+						// Participant disconnected — remove them and notify the lobby
+						mgr.removeParticipant(userId);
+						broadcastTournamentLobbyUpdate(mgr);
+						console.log(`Tournament ${tid}: user ${userId} removed on disconnect`);
 					}
 				}
 			}
@@ -264,19 +290,18 @@ export default async function wsRoutes(fastify) {
 				if (idx !== -1) waitingPlayers.splice(idx, 1);
 
 				if (player.roomID) {
-					const room = gameRooms.get(player.roomID);
+					// Check both regular game rooms and tournament/invite rooms
+					const room = gameRooms.get(player.roomID) || pendingInviteRooms.get(player.roomID);
 					if (room) {
 						room.removePlayer(player.id);
 						if (room.isEmpty()) {
 							room.dispose();
 							gameRooms.delete(player.roomID);
+							pendingInviteRooms.delete(player.roomID);
 						}
 					}
 				}
 			}
-
-			// Only mark offline and notify friends when truly going offline
-			// (no replacement connection took over)
 			if (isActiveSocket) {
 				pendingRematches.delete(userId);
 				updateUserStatus(userId, 'offline');
@@ -515,8 +540,6 @@ function cleanupRoom(roomId) {
 	console.log(`Room ${roomId} cleaned up`);
 }
 
-// ─── Tournament handlers ──────────────────────────────────────────────────────
-
 function handleTournamentCreate(userId, name, size) {
 	const socket = connectedUsers.get(userId);
 	if (!socket || socket.readyState !== 1) return;
@@ -609,7 +632,6 @@ function handleTournamentInvite(userId, tournamentId, toId) {
 		);
 	}
 
-	// Refresh the creator's lobby view
 	fromSocket?.send(
 		JSON.stringify({ type: 'tournament_lobby_update', tournament: manager.toPublicJSON() })
 	);
@@ -645,19 +667,16 @@ function handleTournamentInviteAccept(userId, tournamentId, _fromId) {
 	const username = userInfo?.username ?? `Player_${userId}`;
 	manager.addParticipant(userId, username);
 
-	// Persist joiner as DB participant
 	try {
 		dbJoinTournament(Number(tournamentId), userId);
 	} catch (e) {
 		console.error('DB joinTournament (accept):', e);
 	}
 
-	// Confirm acceptance to the joiner and send them the lobby to navigate to
 	socket?.send(
 		JSON.stringify({ type: 'tournament_invite_accepted_self', tournament: manager.toPublicJSON() })
 	);
 
-	// Broadcast updated lobby to all current participants
 	broadcastTournamentLobbyUpdate(manager);
 	console.log(
 		`Tournament ${manager.id}: ${username} joined (${manager.participantCount}/${manager.size})`
@@ -729,12 +748,10 @@ function handleTournamentStart(userId, tournamentId) {
 		tournament: manager.toPublicJSON(),
 	});
 
-	// Schedule first round matches
 	setTimeout(() => scheduleTournamentMatches(Number(tournamentId)), 500);
 	console.log(`Tournament ${manager.id} started with ${manager.participantCount} players`);
 }
 
-/** Create rooms for every unblocked match in the earliest round and notify both players. */
 function scheduleTournamentMatches(tournamentId) {
 	const manager = activeTournaments.get(tournamentId);
 	if (!manager || !manager.bracket) return;
@@ -790,7 +807,6 @@ function handleTournamentMatchResult(tournamentId, matchId, result) {
 
 	manager.recordMatchResult(matchId, result.winnerId);
 
-	// ── Persist placement for the loser of this match ──────────────────────
 	try {
 		const loserId = result.player1Id === result.winnerId ? result.player2Id : result.player1Id;
 		const totalRounds = manager.bracket.length;
@@ -803,7 +819,6 @@ function handleTournamentMatchResult(tournamentId, matchId, result) {
 			}
 		}
 		const distFromFinal = totalRounds - 1 - matchRound;
-		// dist 0 = final loser → 2nd; dist 1 = semi-final loser → 3rd; etc.
 		const loserPlacement = distFromFinal === 0 ? 2 : 2 ** distFromFinal + 1;
 		updateParticipantPlacement(tournamentId, loserId, loserPlacement);
 	} catch (e) {
@@ -840,7 +855,28 @@ function handleTournamentMatchResult(tournamentId, matchId, result) {
 	}
 }
 
-// ─── Tournament broadcast helpers ────────────────────────────────────────────
+function handleTournamentLeave(userId, tournamentId) {
+	const manager = activeTournaments.get(Number(tournamentId));
+	if (!manager || manager.status !== 'lobby') return;
+
+	// Creator leaving cancels the whole lobby
+	if (manager.creatorId === userId) {
+		broadcastToTournament(manager, {
+			type: 'tournament_cancelled',
+			tournamentId: manager.id,
+			reason: 'Creator left the lobby',
+		});
+		activeTournaments.delete(manager.id);
+		console.log(`Tournament ${manager.id}: cancelled — creator left`);
+		return;
+	}
+
+	if (!manager.participants.has(userId)) return;
+
+	manager.removeParticipant(userId);
+	broadcastTournamentLobbyUpdate(manager);
+	console.log(`Tournament ${manager.id}: user ${userId} left the lobby`);
+}
 
 function broadcastToTournament(manager, data) {
 	const json = JSON.stringify(data);
@@ -853,12 +889,10 @@ function broadcastToTournament(manager, data) {
 function broadcastTournamentLobbyUpdate(manager) {
 	const data = { type: 'tournament_lobby_update', tournament: manager.toPublicJSON() };
 	const json = JSON.stringify(data);
-	// Broadcast to participants
 	for (const [userId] of manager.participants) {
 		const sock = connectedUsers.get(userId);
 		if (sock && sock.readyState === 1) sock.send(json);
 	}
-	// Also send to users with pending invites so they can see updated lobby
 	for (const userId of manager.pendingInvites) {
 		const sock = connectedUsers.get(userId);
 		if (sock && sock.readyState === 1) sock.send(json);

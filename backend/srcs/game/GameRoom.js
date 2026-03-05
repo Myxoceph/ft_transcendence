@@ -37,18 +37,24 @@ export class GameRoom {
 	}
 
 	removePlayer(playerId) {
+		let disconnectedPlayer = null;
+		let remainingPlayer = null;
+
 		if (this.player1?.id === playerId) {
 			console.log(`Player 1 (${this.player1.name}) left room ${this.id}`);
+			disconnectedPlayer = this.player1;
+			remainingPlayer = this.player2;
 			this.player1 = null;
-		}
-		if (this.player2?.id === playerId) {
+		} else if (this.player2?.id === playerId) {
 			console.log(`Player 2 (${this.player2.name}) left room ${this.id}`);
+			disconnectedPlayer = this.player2;
+			remainingPlayer = this.player1;
 			this.player2 = null;
 		}
 
 		if (this.isActive) {
 			this._stopGame();
-			this._notifyOpponentDisconnected();
+			this._notifyOpponentDisconnected(disconnectedPlayer, remainingPlayer);
 		}
 	}
 
@@ -234,29 +240,20 @@ export class GameRoom {
 		this._finalizeGame();
 	}
 
-	_notifyOpponentDisconnected() {
-		const remaining = this.player1 || this.player2;
-		const disconnected = this.player1 ? this.player2 : this.player1;
-
-		if (remaining) {
-			remaining.send({ type: 'opponent_disconnected' });
+	_notifyOpponentDisconnected(disconnectedPlayer, remainingPlayer) {
+		if (remainingPlayer) {
+			remainingPlayer.send({ type: 'opponent_disconnected' });
 		}
 
-		if (remaining && disconnected === null) {
-			const p1 = this.player1;
-			const p2 = this.player2;
-			if (p1 || p2) {
-				const winner = p1 ?? p2;
-				if (winner._opponentId) {
-					this.onMatchResult?.({
-						player1Id: parseInt(winner.id),
-						player2Id: parseInt(winner._opponentId),
-						player1Score: this.gameState.score[p1 ? 'player1' : 'player2'],
-						player2Score: this.gameState.score[p1 ? 'player2' : 'player1'],
-						winnerId: parseInt(winner.id),
-					});
-				}
-			}
+		// Award the win to the remaining player
+		if (remainingPlayer && disconnectedPlayer) {
+			this.onMatchResult?.({
+				player1Id: parseInt(remainingPlayer.id),
+				player2Id: parseInt(disconnectedPlayer.id),
+				player1Score: this.gameState.score[remainingPlayer.playerN === 1 ? 'player1' : 'player2'],
+				player2Score: this.gameState.score[disconnectedPlayer.playerN === 1 ? 'player1' : 'player2'],
+				winnerId: parseInt(remainingPlayer.id),
+			});
 		}
 
 		this._finalizeGame();

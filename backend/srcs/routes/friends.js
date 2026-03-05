@@ -15,6 +15,7 @@ import {
 	getBlockedUsers,
 } from '../db/friends.js';
 import { getUserById } from '../db/users.js';
+import { connectedUsers } from './ws.js';
 
 export default async function friendsRoutes(fastify) {
 	fastify.post(
@@ -64,7 +65,7 @@ export default async function friendsRoutes(fastify) {
 			try {
 				sendFriendRequest(currentUserId, friendId);
 
-				const ws = fastify.websocketClients?.get(friendId);
+				const ws = connectedUsers.get(friendId);
 				if (ws && ws.readyState === 1) {
 					ws.send(
 						JSON.stringify({
@@ -184,7 +185,7 @@ export default async function friendsRoutes(fastify) {
 
 			acceptFriendRequest(currentUserId, friendId);
 
-			const ws = fastify.websocketClients?.get(friendId);
+			const ws = connectedUsers.get(friendId);
 			if (ws && ws.readyState === 1) {
 				ws.send(
 					JSON.stringify({

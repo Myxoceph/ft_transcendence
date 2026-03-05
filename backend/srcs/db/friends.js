@@ -42,8 +42,8 @@ export function blockUser(userId, blockedUserId) {
 
 	const deleteStmt = db.prepare(`
 		DELETE FROM friendships
-		WHERE (user_id = ? AND friend_id = ?)
-		   OR (user_id = ? AND friend_id = ?)
+		WHERE (requester_id = ? AND addressee_id = ?)
+		   OR (requester_id = ? AND addressee_id = ?)
 	`);
 
 	insertStmt.run(userId, blockedUserId);

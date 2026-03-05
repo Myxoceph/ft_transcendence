@@ -70,6 +70,7 @@ export class ChatScreen {
 	private newChatOverlay: HTMLDivElement | null = null;
 	private statusDotEl: HTMLSpanElement | null = null;
 	private reqBadgeEl: HTMLSpanElement | null = null;
+	private msgBadgeEl: HTMLSpanElement | null = null;
 	private actionBarEl: HTMLDivElement | null = null;
 	private friendsTabEl: HTMLDivElement | null = null;
 	private frTabBtn: HTMLButtonElement | null = null;
@@ -109,6 +110,17 @@ export class ChatScreen {
 
 		ChatService.connect();
 		this.unsubs.push(
+			state.on('unreadCount', (count) => {
+				if (!this.msgBadgeEl) return;
+				if (count > 0) {
+					this.msgBadgeEl.textContent = count > 99 ? '99+' : String(count);
+					this.msgBadgeEl.classList.remove('hidden');
+					this.msgBadgeEl.classList.add('flex');
+				} else {
+					this.msgBadgeEl.classList.add('hidden');
+					this.msgBadgeEl.classList.remove('flex');
+				}
+			}),
 			ChatService.on<ChatMessage>('message', (msg) => this.onIncomingMessage(msg)),
 			ChatService.on<TypingEvent>('typing', (ev) => this.onTypingEvent(ev)),
 			ChatService.on<FriendEvent>('friend:online', (ev) => this.onFriendPresence(ev.user_id, true)),
@@ -119,6 +131,9 @@ export class ChatScreen {
 				this.loadFriends().catch(() => {});
 			}),
 			ChatService.on<FriendEvent>('friend:accepted', () => {
+				this.loadFriends().catch(() => {});
+			}),
+			state.on('friendsVersion', () => {
 				this.loadFriends().catch(() => {});
 			}),
 			ChatService.on('connected', () => {
@@ -132,6 +147,14 @@ export class ChatScreen {
 		this.loadConversations();
 		this.loadFriends().catch(() => {});
 		this.showMyProfile().catch(() => {});
+
+		// Sync message badge with current unread count on mount
+		apiGetUnreadCount().then(({ count }) => {
+			state.set('unreadCount', count);
+		}).catch(() => {});
+
+		// Opening ChatScreen on the Friends tab clears the pending request indicator
+		if (this.activeTab === 'friends') state.set('pendingRequestCount', 0);
 
 		this.pollTimer = setInterval(() => this.loadConversations(), 10_000);
 
@@ -252,7 +275,13 @@ export class ChatScreen {
 
 		const msgTab = document.createElement('button');
 		msgTab.className = this.tabBtnClass('messages');
-		msgTab.textContent = i18n.t('chat_messages');
+		const msgTabLabel = document.createElement('span');
+		msgTabLabel.textContent = i18n.t('chat_messages');
+		const msgBadge = document.createElement('span');
+		msgBadge.className =
+			'ml-1 min-w-[16px] h-4 px-0.5 rounded-full bg-red-500 text-[7px] font-pixel text-white items-center justify-center hidden';
+		this.msgBadgeEl = msgBadge;
+		msgTab.append(msgTabLabel, msgBadge);
 		msgTab.addEventListener('click', () => this.switchTab('messages'));
 		this.msgTabBtn = msgTab;
 
@@ -950,6 +979,7 @@ export class ChatScreen {
 			this.convListEl.classList.add('hidden');
 			this.friendsTabEl.classList.remove('hidden');
 			this.renderFriendsTab();
+			state.set('pendingRequestCount', 0);
 		}
 
 		if (this.frTabBtn) this.frTabBtn.className = this.tabBtnClass('friends');

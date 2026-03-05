@@ -7,7 +7,7 @@ services:
     env_file:
       - .env
     ports:
-      - "443:4000"
+      - "3000:4000"
     volumes:
       - ./backend/srcs/db:/app/backend/srcs/db
       - ./backend/uploads:/app/backend/uploads
