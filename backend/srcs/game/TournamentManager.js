@@ -1,13 +1,3 @@
-/**
- * TournamentManager
- *
- * In-memory online tournament bracket manager.
- * One instance lives per active tournament (lobby → active → finished).
- *
- * Bracket structure mirrors the frontend StateManager but is server-authoritative.
- * All match results flow from GameRoom callbacks → handleTournamentMatchResult → here.
- */
-
 export class TournamentManager {
 	constructor(id, name, size, creatorId, creatorUsername) {
 		this.id = id; // DB row id (number)
@@ -16,9 +6,7 @@ export class TournamentManager {
 		this.creatorId = creatorId;
 		this.status = 'lobby'; // 'lobby' | 'active' | 'finished'
 
-		// userId (number) → { userId, username }
 		this.participants = new Map([[creatorId, { userId: creatorId, username: creatorUsername }]]);
-		// set of userIds with outstanding invites (not yet accepted/declined)
 		this.pendingInvites = new Set();
 
 		/** @type {Array<Array<TournamentMatch>>|null} */
@@ -26,8 +14,6 @@ export class TournamentManager {
 		this.finished = false;
 		this.champion = null; // winnerId
 	}
-
-	// ─── Participant management ──────────────────────────────────────────────
 
 	get participantCount() {
 		return this.participants.size;
@@ -54,28 +40,20 @@ export class TournamentManager {
 		this.pendingInvites.delete(userId);
 	}
 
-	// ─── Bracket ─────────────────────────────────────────────────────────────
-
-	/** Build the bracket from current participants and set status to 'active'. */
 	startBracket() {
 		this.status = 'active';
 
 		const playerIds = [...this.participants.keys()];
-
-		// Fisher–Yates shuffle for random seeding
 		for (let i = playerIds.length - 1; i > 0; i--) {
 			const j = Math.floor(Math.random() * (i + 1));
 			[playerIds[i], playerIds[j]] = [playerIds[j], playerIds[i]];
 		}
 
-		// Pad to next power of 2 with null = BYE
 		const size = _nextPow2(playerIds.length);
 		while (playerIds.length < size) playerIds.push(null);
 
 		const rounds = [];
 		let matchNum = 0;
-
-		// Round 0
 		const round0 = [];
 		for (let i = 0; i < playerIds.length; i += 2) {
 			const p2 = playerIds[i + 1];
@@ -91,7 +69,6 @@ export class TournamentManager {
 		}
 		rounds.push(round0);
 
-		// Future rounds (empty slots)
 		let prevSize = round0.length;
 		let roundNum = 1;
 		while (prevSize > 1) {
@@ -117,11 +94,6 @@ export class TournamentManager {
 		return this;
 	}
 
-	/**
-	 * Returns all unplayed matches in the *earliest* round that contains
-	 * unplayed matches where both players are known.
-	 * (Games in the same round run simultaneously.)
-	 */
 	getPlayableMatches() {
 		if (!this.bracket) return [];
 
@@ -131,14 +103,12 @@ export class TournamentManager {
 			);
 			if (playable.length > 0) return playable;
 
-			// If some unplayed matches are still waiting for players from prev round, stop here
 			const waiting = round.filter((m) => !m.played);
 			if (waiting.length > 0) return [];
 		}
 		return [];
 	}
 
-	/** Record the result of a match and propagate winners. */
 	recordMatchResult(matchId, winnerId) {
 		if (!this.bracket) return;
 
@@ -148,11 +118,10 @@ export class TournamentManager {
 			match.winner = winnerId;
 			match.played = true;
 			match.roomId = null;
-			this._propagateWinners(match.round, false); // false = no BYE auto-advance
+			this._propagateWinners(match.round, false);
 			break;
 		}
 
-		// Check if the tournament is over (final match played)
 		const finalMatch = this.bracket[this.bracket.length - 1][0];
 		if (finalMatch.played && finalMatch.winner != null) {
 			this.finished = true;
@@ -161,9 +130,6 @@ export class TournamentManager {
 		}
 	}
 
-	// ─── Serialisation ───────────────────────────────────────────────────────
-
-	/** Full public representation sent to clients. */
 	toPublicJSON() {
 		return {
 			id: this.id,
@@ -181,7 +147,6 @@ export class TournamentManager {
 		};
 	}
 
-	/** Bracket with username annotations. */
 	serializeBracket() {
 		if (!this.bracket) return null;
 		return this.bracket.map((round) =>
@@ -202,8 +167,6 @@ export class TournamentManager {
 		);
 	}
 
-	// ─── Private helpers ─────────────────────────────────────────────────────
-
 	_propagateWinners(fromRound, byeAutoAdvance = true) {
 		if (!this.bracket || fromRound >= this.bracket.length - 1) return;
 
@@ -218,10 +181,9 @@ export class TournamentManager {
 			const slot = i % 2 === 0 ? 'player1' : 'player2';
 			next[ni][slot] = m.winner;
 
-			// BYE auto-advance: only during initial bracket setup, never during live match propagation.
-			// During live play, a null slot means the other semi-final is still in progress — not a BYE.
+			const nm = next[ni];
+
 			if (byeAutoAdvance) {
-				const nm = next[ni];
 				if (nm.player1 != null && nm.player2 === null) {
 					nm.winner = nm.player1;
 					nm.played = true;
@@ -230,6 +192,21 @@ export class TournamentManager {
 					nm.winner = nm.player2;
 					nm.played = true;
 					this._propagateWinners(fromRound + 1, true);
+				}
+			} else {
+				const otherI = i % 2 === 0 ? i + 1 : i - 1;
+				const otherFeeder = curr[otherI];
+				const otherSlot = i % 2 === 0 ? 'player2' : 'player1';
+
+				if (nm[otherSlot] === null && otherFeeder && otherFeeder.played && otherFeeder.winner === null) {
+				} else if (nm.player1 != null && nm.player2 === null && otherFeeder && otherFeeder.played) {
+					nm.winner = nm.player1;
+					nm.played = true;
+					this._propagateWinners(fromRound + 1, false);
+				} else if (nm.player2 != null && nm.player1 === null && otherFeeder && otherFeeder.played) {
+					nm.winner = nm.player2;
+					nm.played = true;
+					this._propagateWinners(fromRound + 1, false);
 				}
 			}
 		}

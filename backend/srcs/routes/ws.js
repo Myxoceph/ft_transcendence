@@ -162,6 +162,10 @@ export default async function wsRoutes(fastify) {
 						handleTournamentStart(userId, data.tournamentId);
 						break;
 
+					case 'tournament_leave':
+						handleTournamentLeave(userId, data.tournamentId);
+						break;
+
 					case 'ping':
 						socket.send(JSON.stringify({ type: 'pong', timestamp: data.timestamp }));
 						break;
@@ -243,13 +247,20 @@ export default async function wsRoutes(fastify) {
 			if (isActiveSocket) {
 				connectedUsers.delete(userId);
 				for (const [tid, mgr] of activeTournaments) {
-					if (mgr.status === 'lobby' && mgr.creatorId === userId) {
+					if (mgr.status !== 'lobby') continue;
+					if (mgr.creatorId === userId) {
+						// Creator left — cancel the whole lobby
 						broadcastToTournament(mgr, {
 							type: 'tournament_cancelled',
 							tournamentId: tid,
 							reason: 'Creator disconnected',
 						});
 						activeTournaments.delete(tid);
+					} else if (mgr.participants.has(userId)) {
+						// Participant disconnected — remove them and notify the lobby
+						mgr.removeParticipant(userId);
+						broadcastTournamentLobbyUpdate(mgr);
+						console.log(`Tournament ${tid}: user ${userId} removed on disconnect`);
 					}
 				}
 			}
@@ -827,6 +838,29 @@ function handleTournamentMatchResult(tournamentId, matchId, result) {
 	} else {
 		setTimeout(() => scheduleTournamentMatches(tournamentId), 1500);
 	}
+}
+
+function handleTournamentLeave(userId, tournamentId) {
+	const manager = activeTournaments.get(Number(tournamentId));
+	if (!manager || manager.status !== 'lobby') return;
+
+	// Creator leaving cancels the whole lobby
+	if (manager.creatorId === userId) {
+		broadcastToTournament(manager, {
+			type: 'tournament_cancelled',
+			tournamentId: manager.id,
+			reason: 'Creator left the lobby',
+		});
+		activeTournaments.delete(manager.id);
+		console.log(`Tournament ${manager.id}: cancelled — creator left`);
+		return;
+	}
+
+	if (!manager.participants.has(userId)) return;
+
+	manager.removeParticipant(userId);
+	broadcastTournamentLobbyUpdate(manager);
+	console.log(`Tournament ${manager.id}: user ${userId} left the lobby`);
 }
 
 function broadcastToTournament(manager, data) {

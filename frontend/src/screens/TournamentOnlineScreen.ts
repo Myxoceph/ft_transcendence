@@ -84,6 +84,15 @@ export class TournamentOnlineScreen {
 	}
 
 	unmount(): void {
+		// Safety net: if the user navigates away via browser back/other routes
+		// while still in the lobby, notify the backend.
+		if (this.phase === 'lobby') {
+			const tournament = state.get('onlineTournament');
+			if (tournament) {
+				ChatService.sendTournamentLeave(tournament.id);
+				state.set('onlineTournament', null);
+			}
+		}
 		this._detachListeners();
 		this.element.innerHTML = '';
 	}
@@ -455,6 +464,7 @@ export class TournamentOnlineScreen {
 
 		if (isCreator) {
 			const leaveBtn = this._makeSecondaryBtn('CANCEL', () => {
+				ChatService.sendTournamentLeave(t.id);
 				state.set('onlineTournament', null);
 				this.router.navigate('/menu');
 			});
@@ -477,6 +487,7 @@ export class TournamentOnlineScreen {
 			btnRow.append(leaveBtn, startBtn);
 		} else {
 			const leaveBtn = this._makeSecondaryBtn('LEAVE', () => {
+				ChatService.sendTournamentLeave(t.id);
 				state.set('onlineTournament', null);
 				this.router.navigate('/menu');
 			});
