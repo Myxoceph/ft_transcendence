@@ -196,8 +196,13 @@ async function boot(): Promise<void> {
     });
 
     // Keep onlineTournament state fresh globally — bracket updates can arrive while on /game
+    // or after a reconnect. Navigate to tournament screen on reconnect (not during a game).
     ChatService.on('tournament_bracket_update', (data: any) => {
       state.set('onlineTournament', (data as any).tournament);
+      const path = router.getCurrentPath();
+      if (path !== '/tournament/online' && path !== '/game') {
+        router.navigate('/tournament/online');
+      }
     });
 
     ChatService.on('tournament_finished', (data: any) => {

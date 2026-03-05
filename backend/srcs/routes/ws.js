@@ -93,6 +93,19 @@ export default async function wsRoutes(fastify) {
 			console.error('Error sending welcome message:', err);
 		}
 
+		// On reconnect, restore tournament bracket state if the user is a participant
+		for (const [, mgr] of activeTournaments) {
+			if (mgr.status === 'active' && mgr.participants.has(userId)) {
+				try {
+					socket.send(JSON.stringify({
+						type: 'tournament_bracket_update',
+						tournament: mgr.toPublicJSON(),
+					}));
+				} catch (_) { /* ignore */ }
+				break;
+			}
+		}
+
 		socket.on('message', (msg) => {
 			try {
 				const data = JSON.parse(msg.toString());
@@ -277,12 +290,14 @@ export default async function wsRoutes(fastify) {
 				if (idx !== -1) waitingPlayers.splice(idx, 1);
 
 				if (player.roomID) {
-					const room = gameRooms.get(player.roomID);
+					// Check both regular game rooms and tournament/invite rooms
+					const room = gameRooms.get(player.roomID) || pendingInviteRooms.get(player.roomID);
 					if (room) {
 						room.removePlayer(player.id);
 						if (room.isEmpty()) {
 							room.dispose();
 							gameRooms.delete(player.roomID);
+							pendingInviteRooms.delete(player.roomID);
 						}
 					}
 				}
