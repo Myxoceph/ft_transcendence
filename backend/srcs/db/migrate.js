@@ -33,6 +33,4 @@ for (const file of files) {
 	db.prepare('INSERT INTO migrations (id) VALUES (?)').run(file);
 }
 
-// Reset all users to offline on every startup.
-// Prevents stale 'online' status after server restarts/crashes.
 db.prepare("UPDATE users SET status = 'offline'").run();
