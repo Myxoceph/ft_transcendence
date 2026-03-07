@@ -1,4 +1,3 @@
-// ─── Online tournament types ──────────────────────────────────────────────────
 
 export interface OnlineTournamentBracketMatch {
 	id: string;

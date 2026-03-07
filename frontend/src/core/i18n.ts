@@ -78,6 +78,7 @@ export interface Translations {
 	common_back: string;
 	common_connected: string;
 	common_offline: string;
+	common_online: string;
 	common_or: string;
 
 	chat_title: string;
@@ -100,6 +101,19 @@ export interface Translations {
 	chat_pending: string;
 	chat_sent: string;
 	chat_failed_msgs: string;
+	chat_start_conv: string;
+	chat_search_players: string;
+	chat_no_players: string;
+	chat_is_typing: string;
+	chat_unfriend: string;
+	chat_friends_badge: string;
+	chat_reject: string;
+	chat_cancel: string;
+	chat_requests: string;
+	chat_stats_unavailable: string;
+	chat_confirm_remove: string;
+	chat_confirm_block: string;
+	chat_hint: string;
 
 	friends_title: string;
 	friends_my_profile: string;
@@ -118,6 +132,50 @@ export interface Translations {
 	friends_tournament: string;
 
 	tournament_title: string;
+	tournament_create_title: string;
+	tournament_create_subtitle: string;
+	tournament_name_label: string;
+	tournament_name_placeholder: string;
+	tournament_player_slots: string;
+	tournament_name_too_short: string;
+	tournament_cancel: string;
+	tournament_create_btn: string;
+	tournament_creating: string;
+	tournament_waiting_players: string;
+	tournament_id: string;
+	tournament_players_count: string;
+	tournament_slot: string;
+	tournament_invite_friends: string;
+	tournament_loading_friends: string;
+	tournament_no_friends: string;
+	tournament_invite: string;
+	tournament_sent: string;
+	tournament_invite_sent_to: string;
+	tournament_start: string;
+	tournament_need_more: string;
+	tournament_leave: string;
+	tournament_waiting_host: string;
+	tournament_bracket: string;
+	tournament_champion_label: string;
+	tournament_champion_name: string;
+	tournament_complete: string;
+	tournament_players_in_comp: string;
+	tournament_match_ready: string;
+	tournament_vs: string;
+	tournament_play_now: string;
+	tournament_waiting_matches: string;
+	tournament_main_menu: string;
+	tournament_back_menu: string;
+	tournament_new: string;
+	tournament_tbd: string;
+	tournament_played: string;
+	tournament_final: string;
+	tournament_semi_final: string;
+	tournament_quarter_final: string;
+	tournament_round: string;
+	tournament_error: string;
+	tournament_failed_friends: string;
+	tournament_invited: string;
 
 	tfa_section: string;
 	tfa_enabled: string;
@@ -217,6 +275,7 @@ const en: Translations = {
 	common_back: '◀ BACK',
 	common_connected: '⬤ CONNECTED',
 	common_offline: '● OFFLINE',
+	common_online: 'Online',
 	common_or: 'OR',
 
 	chat_title: 'LIVE CHAT',
@@ -239,6 +298,19 @@ const en: Translations = {
 	chat_pending: 'PENDING',
 	chat_sent: 'SENT',
 	chat_failed_msgs: 'Failed to load messages',
+	chat_start_conv: 'Start a Conversation',
+	chat_search_players: 'Search players…',
+	chat_no_players: 'No players found',
+	chat_is_typing: 'is typing',
+	chat_unfriend: 'UNFRIEND',
+	chat_friends_badge: '✓ FRIENDS',
+	chat_reject: 'REJECT',
+	chat_cancel: 'CANCEL',
+	chat_requests: 'Requests',
+	chat_stats_unavailable: 'Stats unavailable',
+	chat_confirm_remove: 'Remove friend?',
+	chat_confirm_block: 'Block this user?',
+	chat_hint: '[ESC] to go back  •  [ENTER] to send',
 
 	friends_title: 'SOCIAL',
 	friends_my_profile: 'MY PROFILE',
@@ -257,6 +329,50 @@ const en: Translations = {
 	friends_tournament: 'TOURNAMENT',
 
 	tournament_title: 'TOURNAMENT',
+	tournament_create_title: 'CREATE ONLINE TOURNAMENT',
+	tournament_create_subtitle: 'Invite friends and compete in real-time',
+	tournament_name_label: 'TOURNAMENT NAME',
+	tournament_name_placeholder: 'e.g. Friday Night Pong',
+	tournament_player_slots: 'PLAYER SLOTS',
+	tournament_name_too_short: '> NAME TOO SHORT (min 2 chars)',
+	tournament_cancel: 'CANCEL',
+	tournament_create_btn: 'CREATE TOURNAMENT',
+	tournament_creating: 'CREATING...',
+	tournament_waiting_players: 'Waiting for players',
+	tournament_id: 'TOURNAMENT ID',
+	tournament_players_count: 'PLAYERS',
+	tournament_slot: 'SLOT',
+	tournament_invite_friends: 'INVITE FRIENDS',
+	tournament_loading_friends: 'Loading friends...',
+	tournament_no_friends: 'No friends available to invite',
+	tournament_invite: 'INVITE',
+	tournament_sent: 'SENT',
+	tournament_invite_sent_to: 'Invite sent to',
+	tournament_start: 'START TOURNAMENT',
+	tournament_need_more: 'NEED MORE PLAYERS',
+	tournament_leave: 'LEAVE',
+	tournament_waiting_host: 'WAITING FOR HOST TO START...',
+	tournament_bracket: 'BRACKET',
+	tournament_champion_label: 'Tournament Champion',
+	tournament_champion_name: 'Champion',
+	tournament_complete: 'Complete',
+	tournament_players_in_comp: 'players in competition',
+	tournament_match_ready: '▶ YOUR MATCH IS READY!',
+	tournament_vs: 'VS',
+	tournament_play_now: 'PLAY NOW →',
+	tournament_waiting_matches: '⏳ WAITING FOR OTHER MATCHES TO COMPLETE…',
+	tournament_main_menu: 'MAIN MENU',
+	tournament_back_menu: 'BACK TO MENU',
+	tournament_new: 'NEW TOURNAMENT',
+	tournament_tbd: 'TBD',
+	tournament_played: 'PLAYED',
+	tournament_final: 'FINAL',
+	tournament_semi_final: 'SEMI-FINAL',
+	tournament_quarter_final: 'QUARTER-FINAL',
+	tournament_round: 'ROUND',
+	tournament_error: 'ERROR',
+	tournament_failed_friends: 'Failed to load friends',
+	tournament_invited: 'INVITED...',
 
 	tfa_section: 'TWO-FACTOR AUTH (2FA)',
 	tfa_enabled: '✓ 2FA ENABLED',
@@ -357,6 +473,7 @@ const tr: Translations = {
 	common_back: '◀ GERİ',
 	common_connected: '⬤ BAĞLI',
 	common_offline: '● ÇEVRIMDIŞI',
+	common_online: 'Çevrimiçi',
 	common_or: 'VEYA',
 
 	chat_title: 'CANLI SOHBET',
@@ -379,6 +496,19 @@ const tr: Translations = {
 	chat_pending: 'BEKLİYOR',
 	chat_sent: 'GÖNDERİLDİ',
 	chat_failed_msgs: 'Mesajlar yüklenemedi',
+	chat_start_conv: 'Sohbet Başlat',
+	chat_search_players: 'Oyuncu ara…',
+	chat_no_players: 'Oyuncu bulunamadı',
+	chat_is_typing: 'yazıyor',
+	chat_unfriend: 'ARKADAŞLIKTAN ÇIKAR',
+	chat_friends_badge: '✓ ARKADAŞ',
+	chat_reject: 'REDDET',
+	chat_cancel: 'İPTAL',
+	chat_requests: 'İstekler',
+	chat_stats_unavailable: 'İstatistikler mevcut değil',
+	chat_confirm_remove: 'Arkadaşlıktan çıkarmak istediğinize emin misiniz?',
+	chat_confirm_block: 'Bu kullanıcıyı engellemek istediğinize emin misiniz?',
+	chat_hint: '[ESC] geri dön  •  [ENTER] gönder',
 
 	friends_title: 'SOSYAL',
 	friends_my_profile: 'PROFİLİM',
@@ -397,6 +527,50 @@ const tr: Translations = {
 	friends_tournament: 'TURNUVA',
 
 	tournament_title: 'TURNUVA',
+	tournament_create_title: 'ÇEVRİMİÇİ TURNUVA OLUŞTUR',
+	tournament_create_subtitle: 'Arkadaşlarını davet et ve gerçek zamanlı yarış',
+	tournament_name_label: 'TURNUVA ADI',
+	tournament_name_placeholder: 'Örn. Cuma Gecesi Pong',
+	tournament_player_slots: 'OYUNCU SLOTLARI',
+	tournament_name_too_short: '> İSİM ÇOK KISA (min 2 karakter)',
+	tournament_cancel: 'İPTAL',
+	tournament_create_btn: 'TURNUVA OLUŞTUR',
+	tournament_creating: 'OLUŞTURULUYOR...',
+	tournament_waiting_players: 'Oyuncular bekleniyor',
+	tournament_id: 'TURNUVA ID',
+	tournament_players_count: 'OYUNCULAR',
+	tournament_slot: 'SLOT',
+	tournament_invite_friends: 'ARKADAŞ DAVET ET',
+	tournament_loading_friends: 'Arkadaşlar yükleniyor...',
+	tournament_no_friends: 'Davet edilecek arkadaş yok',
+	tournament_invite: 'DAVET ET',
+	tournament_sent: 'GÖNDERİLDİ',
+	tournament_invite_sent_to: 'Davet gönderildi:',
+	tournament_start: 'TURNUVAYI BAŞLAT',
+	tournament_need_more: 'DAHA FAZLA OYUNCU GEREKLİ',
+	tournament_leave: 'AYRIL',
+	tournament_waiting_host: 'SUNUCUNUN BAŞLATMASI BEKLENİYOR...',
+	tournament_bracket: 'EŞLEŞMELER',
+	tournament_champion_label: 'Turnuva Şampiyonu',
+	tournament_champion_name: 'Şampiyon',
+	tournament_complete: 'Tamamlandı',
+	tournament_players_in_comp: 'oyuncu yarışıyor',
+	tournament_match_ready: '▶ MAÇINIZ HAZIR!',
+	tournament_vs: 'VS',
+	tournament_play_now: 'ŞİMDİ OYNA →',
+	tournament_waiting_matches: '⏳ DİĞER MAÇLARIN BİTMESİ BEKLENİYOR…',
+	tournament_main_menu: 'ANA MENÜ',
+	tournament_back_menu: 'MENÜYE DÖN',
+	tournament_new: 'YENİ TURNUVA',
+	tournament_tbd: 'BELİRSİZ',
+	tournament_played: 'OYNANDI',
+	tournament_final: 'FİNAL',
+	tournament_semi_final: 'YARI FİNAL',
+	tournament_quarter_final: 'ÇEYREK FİNAL',
+	tournament_round: 'TUR',
+	tournament_error: 'HATA',
+	tournament_failed_friends: 'Arkadaşlar yüklenemedi',
+	tournament_invited: 'DAVETLİ...',
 
 	tfa_section: 'İKİ FAKTÖRLÜ DOĞRULAMA (2FA)',
 	tfa_enabled: '✓ 2FA AKTİF',
@@ -496,6 +670,7 @@ const fr: Translations = {
 	common_back: '◀ RETOUR',
 	common_connected: '⬤ CONNECTÉ',
 	common_offline: '● HORS LIGNE',
+	common_online: 'En ligne',
 	common_or: 'OU',
 
 	chat_title: 'CHAT EN DIRECT',
@@ -518,6 +693,19 @@ const fr: Translations = {
 	chat_pending: 'EN ATTENTE',
 	chat_sent: 'ENVOYÉ',
 	chat_failed_msgs: 'Impossible de charger les messages',
+	chat_start_conv: 'Démarrer une conversation',
+	chat_search_players: 'Rechercher des joueurs…',
+	chat_no_players: 'Aucun joueur trouvé',
+	chat_is_typing: 'écrit',
+	chat_unfriend: 'RETIRER AMI',
+	chat_friends_badge: '✓ AMIS',
+	chat_reject: 'REFUSER',
+	chat_cancel: 'ANNULER',
+	chat_requests: 'Demandes',
+	chat_stats_unavailable: 'Statistiques indisponibles',
+	chat_confirm_remove: 'Supprimer cet ami ?',
+	chat_confirm_block: 'Bloquer cet utilisateur ?',
+	chat_hint: '[ESC] retour  •  [ENTRÉE] envoyer',
 
 	friends_title: 'SOCIAL',
 	friends_my_profile: 'MON PROFIL',
@@ -536,6 +724,50 @@ const fr: Translations = {
 	friends_tournament: 'TOURNOI',
 
 	tournament_title: 'TOURNOI',
+	tournament_create_title: 'CRÉER UN TOURNOI EN LIGNE',
+	tournament_create_subtitle: 'Invitez des amis et affrontez-vous en temps réel',
+	tournament_name_label: 'NOM DU TOURNOI',
+	tournament_name_placeholder: 'Ex. Soirée Pong du vendredi',
+	tournament_player_slots: 'PLACES JOUEURS',
+	tournament_name_too_short: '> NOM TROP COURT (min 2 caractères)',
+	tournament_cancel: 'ANNULER',
+	tournament_create_btn: 'CRÉER LE TOURNOI',
+	tournament_creating: 'CRÉATION...',
+	tournament_waiting_players: 'En attente de joueurs',
+	tournament_id: 'ID DU TOURNOI',
+	tournament_players_count: 'JOUEURS',
+	tournament_slot: 'PLACE',
+	tournament_invite_friends: 'INVITER DES AMIS',
+	tournament_loading_friends: 'Chargement des amis...',
+	tournament_no_friends: 'Aucun ami disponible à inviter',
+	tournament_invite: 'INVITER',
+	tournament_sent: 'ENVOYÉ',
+	tournament_invite_sent_to: 'Invitation envoyée à',
+	tournament_start: 'LANCER LE TOURNOI',
+	tournament_need_more: 'PLUS DE JOUEURS REQUIS',
+	tournament_leave: 'QUITTER',
+	tournament_waiting_host: "EN ATTENTE DU LANCEMENT PAR L'HÔTE...",
+	tournament_bracket: 'TABLEAU',
+	tournament_champion_label: 'Champion du Tournoi',
+	tournament_champion_name: 'Champion',
+	tournament_complete: 'Terminé',
+	tournament_players_in_comp: 'joueurs en compétition',
+	tournament_match_ready: '▶ VOTRE MATCH EST PRÊT !',
+	tournament_vs: 'VS',
+	tournament_play_now: 'JOUER →',
+	tournament_waiting_matches: '⏳ EN ATTENTE DES AUTRES MATCHS…',
+	tournament_main_menu: 'MENU PRINCIPAL',
+	tournament_back_menu: 'RETOUR AU MENU',
+	tournament_new: 'NOUVEAU TOURNOI',
+	tournament_tbd: 'À DÉF.',
+	tournament_played: 'JOUÉ',
+	tournament_final: 'FINALE',
+	tournament_semi_final: 'DEMI-FINALE',
+	tournament_quarter_final: 'QUART DE FINALE',
+	tournament_round: 'TOUR',
+	tournament_error: 'ERREUR',
+	tournament_failed_friends: 'Impossible de charger les amis',
+	tournament_invited: 'INVITÉ...',
 
 	tfa_section: 'DOUBLE AUTHENTIFICATION (2FA)',
 	tfa_enabled: '✓ 2FA ACTIVÉE',

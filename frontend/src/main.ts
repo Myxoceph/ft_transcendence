@@ -134,7 +134,6 @@ async function boot(): Promise<void> {
     });
 
     ChatService.on<import('./utils/ChatService.js').FriendEvent>('friend:accepted', () => {
-      // Notify any screen that the friends list changed
       state.set('friendsVersion', (state.get('friendsVersion') ?? 0) + 1);
     });
 
@@ -165,7 +164,6 @@ async function boot(): Promise<void> {
       window.dispatchEvent(new CustomEvent('pong:online:rematchRequested'));
     });
 
-    // ─── Tournament ──────────────────────────────────────────────────────────
 
     ChatService.on<TournamentInviteEvent>('tournament_invite', (data) => {
       state.set('pendingTournamentInvite', {
@@ -179,7 +177,6 @@ async function boot(): Promise<void> {
     });
 
     ChatService.on<TournamentMatchReadyEvent>('tournament_match_ready', (data) => {
-      // Store context so GameScreen knows this is a tournament match
       state.set('tournamentMatch', {
         tournamentId: data.tournamentId,
         matchId:      data.matchId,
@@ -187,16 +184,12 @@ async function boot(): Promise<void> {
         opponentId:   data.opponentId,
         opponentName: data.opponentName,
       });
-      // If we're viewing the bracket screen the screen handles this via its own listener.
-      // If we're in the middle of a game already, the screen needs to handle it.
-      // If we're elsewhere, navigate to the tournament bracket.
+
       if (router.getCurrentPath() !== '/tournament/online') {
         router.navigate('/tournament/online');
       }
     });
 
-    // Keep onlineTournament state fresh globally — bracket updates can arrive while on /game
-    // or after a reconnect. Navigate to tournament screen on reconnect (not during a game).
     ChatService.on('tournament_bracket_update', (data: any) => {
       state.set('onlineTournament', (data as any).tournament);
       const path = router.getCurrentPath();
@@ -210,7 +203,6 @@ async function boot(): Promise<void> {
       if (t) state.set('onlineTournament', { ...t, finished: true, champion: (data as any).champion, championUsername: (data as any).championUsername, status: 'finished' });
     });
 
-    // Same events forwarded from the game WS while inside /game
     window.addEventListener('pong:ws:tournament_bracket_update', (e: Event) => {
       const data = (e as CustomEvent).detail;
       state.set('onlineTournament', data.tournament);
@@ -220,7 +212,6 @@ async function boot(): Promise<void> {
       const data = (e as CustomEvent).detail;
       const t = state.get('onlineTournament');
       if (t) state.set('onlineTournament', { ...t, finished: true, champion: data.champion, championUsername: data.championUsername, status: 'finished' });
-      // Show champion toast so the player knows immediately, even while on /game
       showTournamentChampionToast(data.championUsername);
     });
 
@@ -239,14 +230,12 @@ async function boot(): Promise<void> {
       state.set('onlineTournament', null);
     });
 
-    // When tournament starts and we are NOT already on the bracket screen, navigate there.
     ChatService.on('tournament_started', () => {
       if (router.getCurrentPath() !== '/tournament/online') {
         router.navigate('/tournament/online');
       }
     });
 
-    // After accepting an invite, navigate to the lobby (if not already there)
     ChatService.on('tournament_invite_accepted_self', (data: any) => {
       state.set('onlineTournament', (data as any).tournament);
       if (router.getCurrentPath() !== '/tournament/online') {
@@ -392,7 +381,6 @@ function showDeclineToast(fromUsername: string): void {
 }
 
 function showFriendRequestToast(): void {
-  // If the user is already on ChatScreen, it handles the update itself — skip the toast.
   if (window.location.hash === '#/profile') return;
 
   const existing = document.getElementById('friend-request-toast');
@@ -484,7 +472,6 @@ function showTournamentInviteToast(data: import('./utils/ChatService.js').Tourna
     ChatService.sendTournamentInviteAccept(data.tournamentId, data.fromId);
     state.set('pendingTournamentInvite', null);
     dismissTournamentInviteToast();
-    // Screen will receive tournament_invite_accepted_self and navigate
   });
 
   const declineBtn = document.createElement('button');

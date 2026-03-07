@@ -2,6 +2,7 @@ import { Router } from '../core/Router.js';
 import { state } from '../core/StateManager.js';
 import type { OnlineTournamentState, OnlineTournamentBracketMatch } from '../core/StateManager.js';
 import { ChatService } from '../utils/ChatService.js';
+import { i18n } from '../core/i18n.js';
 import type {
 	TournamentCreatedEvent,
 	TournamentInviteAcceptedSelfEvent,
@@ -22,7 +23,6 @@ export class TournamentOnlineScreen {
 	private element: HTMLDivElement;
 	private phase: Phase = 'create';
 
-	// ─── WS unsubscribe handles ───────────────────────────────────────────────
 	private _unsubCreated: (() => void) | null = null;
 	private _unsubAcceptedSelf: (() => void) | null = null;
 	private _unsubInviteDeclined: (() => void) | null = null;
@@ -34,7 +34,6 @@ export class TournamentOnlineScreen {
 	private _unsubCancelled: (() => void) | null = null;
 	private _unsubError: (() => void) | null = null;
 
-	// ─── Match-ready notification state ──────────────────────────────────────
 	private _pendingMatchReady: TournamentMatchReadyEvent | null = null;
 
 	constructor(router: Router) {
@@ -56,7 +55,6 @@ export class TournamentOnlineScreen {
 			'overflow-y-auto',
 		].join(' ');
 
-		// Determine phase from existing state
 		const existing = state.get('onlineTournament');
 		if (existing) {
 			this.phase = existing.status === 'lobby' ? 'lobby' : 'bracket';
@@ -64,7 +62,6 @@ export class TournamentOnlineScreen {
 			this.phase = 'create';
 		}
 
-		// Always reset then restore — avoids stale banner after returning from game
 		this._pendingMatchReady = null;
 		const ctx = state.get('tournamentMatch');
 		if (ctx) {
@@ -84,8 +81,6 @@ export class TournamentOnlineScreen {
 	}
 
 	unmount(): void {
-		// Safety net: if the user navigates away via browser back/other routes
-		// while still in the lobby, notify the backend.
 		if (this.phase === 'lobby') {
 			const tournament = state.get('onlineTournament');
 			if (tournament) {
@@ -97,7 +92,6 @@ export class TournamentOnlineScreen {
 		this.element.innerHTML = '';
 	}
 
-	// ─── Listener lifecycle ──────────────────────────────────────────────────
 
 	private _onWsBracketUpdate = (e: Event): void => {
 		const data = (e as CustomEvent).detail;
@@ -147,9 +141,6 @@ export class TournamentOnlineScreen {
 			}
 		);
 
-		// When an invitee declines (or the 30s toast timer fires), the backend removes
-		// them from pendingInvites and sends this event to the creator.  Re-render so
-		// the stale "INVITED..." slot disappears and the INVITE button re-enables.
 		this._unsubInviteDeclined = ChatService.on<TournamentInviteDeclinedEvent>(
 			'tournament_invite_declined',
 			(data) => {
@@ -208,7 +199,6 @@ export class TournamentOnlineScreen {
 			this._showError(msg);
 		});
 
-		// Game-WS forwarded events (fired when the user is in-game)
 		window.addEventListener('pong:ws:tournament_bracket_update', this._onWsBracketUpdate);
 		window.addEventListener('pong:ws:tournament_finished', this._onWsFinished);
 		window.addEventListener('pong:ws:tournament_match_ready', this._onWsMatchReady);
@@ -243,8 +233,6 @@ export class TournamentOnlineScreen {
 		window.removeEventListener('pong:ws:tournament_cancelled', this._onWsCancelled);
 	}
 
-	// ─── Rendering dispatch ──────────────────────────────────────────────────
-
 	private _render(): void {
 		this.element.innerHTML = '';
 		if (this.phase === 'create') this._renderCreate();
@@ -252,33 +240,29 @@ export class TournamentOnlineScreen {
 		else this._renderBracket();
 	}
 
-	// ─── Phase: Create ───────────────────────────────────────────────────────
-
 	private _renderCreate(): void {
 		const wrap = this._makeWrap();
 
 		wrap.appendChild(
-			this._makeHeader('CREATE ONLINE TOURNAMENT', 'Invite friends and compete in real-time')
+			this._makeHeader(i18n.t('tournament_create_title'), i18n.t('tournament_create_subtitle'))
 		);
 
 		const card = document.createElement('div');
 		card.className = 'border-4 border-purple-700 bg-[#120820] p-5 flex flex-col gap-4';
 
-		// Name input
 		const nameLbl = document.createElement('label');
 		nameLbl.className = 'font-pixel text-[8px] text-purple-500 tracking-widest';
-		nameLbl.textContent = 'TOURNAMENT NAME';
+		nameLbl.textContent = i18n.t('tournament_name_label');
 
 		const nameInput = document.createElement('input');
 		nameInput.type = 'text';
-		nameInput.placeholder = 'e.g. Friday Night Pong';
+		nameInput.placeholder = i18n.t('tournament_name_placeholder');
 		nameInput.maxLength = 40;
 		nameInput.className = this._inputClass();
 
-		// Size selector
 		const sizeLbl = document.createElement('label');
 		sizeLbl.className = 'font-pixel text-[8px] text-purple-500 tracking-widest mt-2';
-		sizeLbl.textContent = 'PLAYER SLOTS';
+		sizeLbl.textContent = i18n.t('tournament_player_slots');
 
 		const sizeRow = document.createElement('div');
 		sizeRow.className = 'flex gap-3';
@@ -308,19 +292,18 @@ export class TournamentOnlineScreen {
 		const btnRow = document.createElement('div');
 		btnRow.className = 'flex gap-4';
 
-		const cancelBtn = this._makeSecondaryBtn('CANCEL', () => this.router.navigate('/menu'));
-		const createBtn = this._makePrimaryBtn('CREATE TOURNAMENT', async () => {
+		const cancelBtn = this._makeSecondaryBtn(i18n.t('tournament_cancel'), () => this.router.navigate('/menu'));
+		const createBtn = this._makePrimaryBtn(i18n.t('tournament_create_btn'), async () => {
 			const name = nameInput.value.trim();
 			if (name.length < 2) {
-				errorEl.textContent = '> NAME TOO SHORT (min 2 chars)';
+				errorEl.textContent = i18n.t('tournament_name_too_short');
 				errorEl.classList.remove('hidden');
 				return;
 			}
 			errorEl.classList.add('hidden');
 			createBtn.disabled = true;
-			createBtn.textContent = 'CREATING...';
+			createBtn.textContent = i18n.t('tournament_creating');
 			ChatService.sendTournamentCreate(name, selectedSize);
-			// Response arrives via tournament_created WS event
 		});
 
 		btnRow.append(cancelBtn, createBtn);
@@ -328,7 +311,6 @@ export class TournamentOnlineScreen {
 		this.element.appendChild(wrap);
 	}
 
-	// ─── Phase: Lobby ────────────────────────────────────────────────────────
 
 	private _renderLobby(): void {
 		const t = state.get('onlineTournament');
@@ -343,7 +325,6 @@ export class TournamentOnlineScreen {
 
 		const wrap = this._makeWrap();
 
-		// ── Header + ID badge ───
 		const headerWrap = document.createElement('div');
 		headerWrap.className =
 			'border-b-4 border-purple-700 pb-4 flex items-start justify-between gap-4';
@@ -354,7 +335,7 @@ export class TournamentOnlineScreen {
 		h1.textContent = t.name.toUpperCase();
 		const sub = document.createElement('p');
 		sub.className = 'font-mono text-xs text-purple-600 mt-2';
-		sub.textContent = `Waiting for players — ${t.participants.length} / ${t.size} joined`;
+		sub.textContent = `${i18n.t('tournament_waiting_players')} — ${t.participants.length} / ${t.size}`;
 		headerText.append(h1, sub);
 
 		const idBadge = document.createElement('div');
@@ -364,7 +345,7 @@ export class TournamentOnlineScreen {
 		].join(' ');
 		const idLabel = document.createElement('div');
 		idLabel.className = 'font-pixel text-[6px] text-purple-600 tracking-widest';
-		idLabel.textContent = 'TOURNAMENT ID';
+		idLabel.textContent = i18n.t('tournament_id');
 		const idValue = document.createElement('div');
 		idValue.className = 'font-pixel text-[10px] text-purple-300 tracking-widest';
 		idValue.textContent = `#${t.id}`;
@@ -373,19 +354,17 @@ export class TournamentOnlineScreen {
 		headerWrap.append(headerText, idBadge);
 		wrap.appendChild(headerWrap);
 
-		// ── Slot grid ───────────────────────────────────────────────────────────
 		const slotsCard = document.createElement('div');
 		slotsCard.className = 'border-4 border-purple-700 bg-[#120820] p-4 flex flex-col gap-3';
 
 		const slotsTitle = document.createElement('div');
 		slotsTitle.className = 'font-pixel text-[8px] text-purple-500 tracking-widest';
-		slotsTitle.textContent = `PLAYERS  [ ${t.participants.length} / ${t.size} ]`;
+		slotsTitle.textContent = `${i18n.t('tournament_players_count')}  [ ${t.participants.length} / ${t.size} ]`;
 		slotsCard.appendChild(slotsTitle);
 
 		const grid = document.createElement('div');
 		grid.className = 'grid grid-cols-2 gap-2';
 
-		// Filled slots
 		t.participants.forEach((p) => {
 			const tile = document.createElement('div');
 			const isHost = p.userId === t.creatorId;
@@ -417,7 +396,6 @@ export class TournamentOnlineScreen {
 			grid.appendChild(tile);
 		});
 
-		// Pending invite slots
 		t.pendingInvites.forEach((uid) => {
 			const tile = document.createElement('div');
 			tile.className =
@@ -426,12 +404,11 @@ export class TournamentOnlineScreen {
 			dot.className = 'w-2 h-2 rounded-full bg-yellow-500 flex-shrink-0 animate-pulse';
 			const label = document.createElement('span');
 			label.className = 'font-pixel text-[8px] text-yellow-700 tracking-wide truncate';
-			label.textContent = `#${uid} INVITED...`;
+			label.textContent = `#${uid} ${i18n.t('tournament_invited')}`;
 			tile.append(dot, label);
 			grid.appendChild(tile);
 		});
 
-		// Ghost empty slots
 		const filledCount = t.participants.length + t.pendingInvites.length;
 		for (let i = filledCount; i < t.size; i++) {
 			const tile = document.createElement('div');
@@ -441,7 +418,7 @@ export class TournamentOnlineScreen {
 			dot.className = 'w-2 h-2 rounded-full bg-purple-900 flex-shrink-0';
 			const label = document.createElement('span');
 			label.className = 'font-pixel text-[8px] text-purple-800 tracking-wide';
-			label.textContent = `SLOT ${i + 1}`;
+			label.textContent = `${i18n.t('tournament_slot')} ${i + 1}`;
 			tile.append(dot, label);
 			grid.appendChild(tile);
 		}
@@ -449,7 +426,6 @@ export class TournamentOnlineScreen {
 		slotsCard.appendChild(grid);
 		wrap.appendChild(slotsCard);
 
-		// Creator-only invite section
 		if (isCreator && t.participants.length < t.size) {
 			wrap.appendChild(this._buildInviteSection(t));
 		}
@@ -463,7 +439,7 @@ export class TournamentOnlineScreen {
 		btnRow.className = 'flex gap-4';
 
 		if (isCreator) {
-			const leaveBtn = this._makeSecondaryBtn('CANCEL', () => {
+			const leaveBtn = this._makeSecondaryBtn(i18n.t('tournament_cancel'), () => {
 				ChatService.sendTournamentLeave(t.id);
 				state.set('onlineTournament', null);
 				this.router.navigate('/menu');
@@ -472,8 +448,8 @@ export class TournamentOnlineScreen {
 			const canStart = t.participants.length >= 2;
 			const startBtn = this._makePrimaryBtn(
 				canStart
-					? 'START TOURNAMENT'
-					: `NEED ${2 - t.participants.length} MORE PLAYER${t.participants.length < 1 ? 'S' : ''}`,
+					? i18n.t('tournament_start')
+					: i18n.t('tournament_need_more'),
 				() => {
 					ChatService.sendTournamentStart(t.id);
 				}
@@ -486,7 +462,7 @@ export class TournamentOnlineScreen {
 
 			btnRow.append(leaveBtn, startBtn);
 		} else {
-			const leaveBtn = this._makeSecondaryBtn('LEAVE', () => {
+			const leaveBtn = this._makeSecondaryBtn(i18n.t('tournament_leave'), () => {
 				ChatService.sendTournamentLeave(t.id);
 				state.set('onlineTournament', null);
 				this.router.navigate('/menu');
@@ -497,7 +473,7 @@ export class TournamentOnlineScreen {
 				'font-pixel text-[9px] text-purple-500 tracking-widest',
 				'border-4 border-purple-900',
 			].join(' ');
-			waitEl.textContent = 'WAITING FOR HOST TO START...';
+			waitEl.textContent = i18n.t('tournament_waiting_host');
 			btnRow.append(leaveBtn, waitEl);
 		}
 
@@ -511,19 +487,18 @@ export class TournamentOnlineScreen {
 
 		const title = document.createElement('div');
 		title.className = 'font-pixel text-[8px] text-purple-500 tracking-widest';
-		title.textContent = 'INVITE FRIENDS';
+		title.textContent = i18n.t('tournament_invite_friends');
 		section.appendChild(title);
 
 		const listEl = document.createElement('div');
 		listEl.className = 'flex flex-col gap-2 max-h-48 overflow-y-auto';
-		listEl.textContent = 'Loading friends...';
+		listEl.textContent = i18n.t('tournament_loading_friends');
 		section.appendChild(listEl);
 
 		const feedbackEl = document.createElement('p');
 		feedbackEl.className = 'font-pixel text-[8px] tracking-wide min-h-[1.2em] hidden';
 		section.appendChild(feedbackEl);
 
-		// Load friends list
 		const alreadyIn = new Set([...t.participants.map((p) => p.userId), ...t.pendingInvites]);
 
 		apiGetFriends()
@@ -533,7 +508,7 @@ export class TournamentOnlineScreen {
 
 				if (available.length === 0) {
 					listEl.innerHTML =
-						'<span class="font-pixel text-[8px] text-purple-700">No friends available to invite</span>';
+						'<span class="font-pixel text-[8px] text-purple-700">' + i18n.t('tournament_no_friends') + '</span>';
 					return;
 				}
 
@@ -551,7 +526,7 @@ export class TournamentOnlineScreen {
 					info.append(dot, nm);
 
 					const invBtn = document.createElement('button');
-					invBtn.textContent = 'INVITE';
+					invBtn.textContent = i18n.t('tournament_invite');
 					invBtn.disabled = !f.is_online;
 					invBtn.className = [
 						'font-pixel text-[7px] px-3 py-1.5',
@@ -565,10 +540,10 @@ export class TournamentOnlineScreen {
 					invBtn.addEventListener('click', () => {
 						if (!f.is_online) return;
 						invBtn.disabled = true;
-						invBtn.textContent = 'SENT';
+						invBtn.textContent = i18n.t('tournament_sent');
 						ChatService.sendTournamentInvite(t.id, f.user_id);
 
-						feedbackEl.textContent = `Invite sent to ${f.username ?? f.user_id}!`;
+						feedbackEl.textContent = `${i18n.t('tournament_invite_sent_to')} ${f.username ?? f.user_id}!`;
 						feedbackEl.className = feedbackEl.className.replace('hidden', '') + ' text-green-400';
 						feedbackEl.classList.remove('hidden');
 						setTimeout(() => feedbackEl.classList.add('hidden'), 3000);
@@ -580,13 +555,12 @@ export class TournamentOnlineScreen {
 			})
 			.catch(() => {
 				listEl.innerHTML =
-					'<span class="font-pixel text-[8px] text-red-500">Failed to load friends</span>';
+					'<span class="font-pixel text-[8px] text-red-500">' + i18n.t('tournament_failed_friends') + '</span>';
 			});
 
 		return section;
 	}
 
-	// ─── Phase: Bracket ──────────────────────────────────────────────────────
 
 	private _renderBracket(): void {
 		const t = state.get('onlineTournament');
@@ -599,7 +573,6 @@ export class TournamentOnlineScreen {
 		const me = state.get('authUser');
 		const wrap = this._makeWrap('max-w-4xl');
 
-		// ── Header with ID badge ─────────────────────────────────────────────
 		const headerWrap = document.createElement('div');
 		headerWrap.className =
 			'border-b-4 border-purple-700 pb-4 flex items-start justify-between gap-4';
@@ -607,12 +580,12 @@ export class TournamentOnlineScreen {
 		const headerText = document.createElement('div');
 		const h1 = document.createElement('h1');
 		h1.className = 'font-pixel text-sm text-purple-200 tracking-widest uppercase';
-		h1.textContent = `${t.name.toUpperCase()} — BRACKET`;
+		h1.textContent = `${t.name.toUpperCase()} — ${i18n.t('tournament_bracket')}`;
 		const sub = document.createElement('p');
 		sub.className = 'font-mono text-xs text-purple-600 mt-2';
 		sub.textContent = t.finished
-			? `Champion: ${t.championUsername ?? ''}`
-			: `${t.participants.length} players in competition`;
+			? `${i18n.t('tournament_champion_name')}: ${t.championUsername ?? ''}`
+			: `${t.participants.length} ${i18n.t('tournament_players_in_comp')}`;
 		headerText.append(h1, sub);
 
 		const idBadge = document.createElement('div');
@@ -622,7 +595,7 @@ export class TournamentOnlineScreen {
 		].join(' ');
 		const idLabel = document.createElement('div');
 		idLabel.className = 'font-pixel text-[6px] text-purple-600 tracking-widest';
-		idLabel.textContent = 'TOURNAMENT ID';
+		idLabel.textContent = i18n.t('tournament_id');
 		const idValue = document.createElement('div');
 		idValue.className = 'font-pixel text-[10px] text-purple-300 tracking-widest';
 		idValue.textContent = `#${t.id}`;
@@ -631,7 +604,6 @@ export class TournamentOnlineScreen {
 		headerWrap.append(headerText, idBadge);
 		wrap.appendChild(headerWrap);
 
-		// ── Champion banner (prominent, shown first) ─────────────────────────
 		if (t.finished && t.championUsername) {
 			const banner = document.createElement('div');
 			banner.className = [
@@ -642,17 +614,15 @@ export class TournamentOnlineScreen {
 			banner.innerHTML = `
         <span class="text-4xl">🏆</span>
         <div class="flex flex-col gap-1">
-          <div class="font-pixel text-[8px] text-yellow-500 uppercase tracking-widest">Tournament Champion</div>
+          <div class="font-pixel text-[8px] text-yellow-500 uppercase tracking-widest">${i18n.t('tournament_champion_label')}</div>
           <div class="font-pixel text-base text-yellow-200 uppercase tracking-widest">${t.championUsername}</div>
-          <div class="font-pixel text-[7px] text-yellow-700 uppercase tracking-wide">Tournament #${t.id} Complete</div>
+          <div class="font-pixel text-[7px] text-yellow-700 uppercase tracking-wide">${i18n.t('tournament_title')} #${t.id} ${i18n.t('tournament_complete')}</div>
         </div>
       `;
 			wrap.appendChild(banner);
-			// Scroll to top so the champion banner is immediately visible
 			setTimeout(() => this.element.scrollTo({ top: 0, behavior: 'smooth' }), 50);
 		}
 
-		// ── Match-ready banner ───────────────────────────────────────────────
 		if (this._pendingMatchReady) {
 			const pmt = this._pendingMatchReady;
 			const banner = document.createElement('div');
@@ -663,11 +633,11 @@ export class TournamentOnlineScreen {
 
 			const info = document.createElement('div');
 			info.innerHTML = `
-        <div class="font-pixel text-[8px] text-green-400 tracking-widest animate-pulse">▶ YOUR MATCH IS READY!</div>
-        <div class="font-pixel text-sm text-green-200 mt-1 tracking-widest">VS ${pmt.opponentName.toUpperCase()}</div>
+        <div class="font-pixel text-[8px] text-green-400 tracking-widest animate-pulse">${i18n.t('tournament_match_ready')}</div>
+        <div class="font-pixel text-sm text-green-200 mt-1 tracking-widest">${i18n.t('tournament_vs')} ${pmt.opponentName.toUpperCase()}</div>
       `;
 
-			const playBtn = this._makePrimaryBtn('PLAY NOW →', () => {
+			const playBtn = this._makePrimaryBtn(i18n.t('tournament_play_now'), () => {
 				state.set('tournamentMatch', {
 					tournamentId: pmt.tournamentId,
 					matchId: pmt.matchId,
@@ -691,10 +661,8 @@ export class TournamentOnlineScreen {
 			wrap.appendChild(banner);
 		}
 
-		// ── Waiting for others (own match done, tournament ongoing) ──────────
 		if (!t.finished && !this._pendingMatchReady) {
 			const myUserId = me?.id ?? -1;
-			// Check if user has played all their available matches this cycle
 			const hasActiveBye = t.bracket.some(
 				(round) =>
 					round.some((m) => m.player1 === myUserId || m.player2 === myUserId) &&
@@ -709,22 +677,20 @@ export class TournamentOnlineScreen {
 				].join(' ');
 				waitBanner.innerHTML = `
           <div class="font-pixel text-[8px] text-purple-500 tracking-widest text-center">
-            ⏳ WAITING FOR OTHER MATCHES TO COMPLETE…
+            ${i18n.t('tournament_waiting_matches')}
           </div>
         `;
 				wrap.appendChild(waitBanner);
 			}
 		}
 
-		// ── Bracket visual ───────────────────────────────────────────────────
 		const bracketEl = this._renderBracketGrid(t.bracket, me?.id ?? -1);
 		wrap.appendChild(bracketEl);
 
-		// ── Footer buttons ───────────────────────────────────────────────────
 		const btnRow = document.createElement('div');
 		btnRow.className = 'flex gap-4';
 
-		const backBtn = this._makeSecondaryBtn(t.finished ? 'MAIN MENU' : 'BACK TO MENU', () => {
+		const backBtn = this._makeSecondaryBtn(t.finished ? i18n.t('tournament_main_menu') : i18n.t('tournament_back_menu'), () => {
 			if (t.finished) state.set('onlineTournament', null);
 			this.router.navigate('/menu');
 		});
@@ -732,7 +698,7 @@ export class TournamentOnlineScreen {
 		btnRow.appendChild(backBtn);
 
 		if (t.finished) {
-			const newBtn = this._makePrimaryBtn('NEW TOURNAMENT', () => {
+			const newBtn = this._makePrimaryBtn(i18n.t('tournament_new'), () => {
 				state.set('onlineTournament', null);
 				this.phase = 'create';
 				this._render();
@@ -794,7 +760,7 @@ export class TournamentOnlineScreen {
 						: 'text-purple-800',
 				isMe && !m.played ? 'bg-purple-900/40' : '',
 			].join(' ');
-			row.textContent = name ? (isWinner ? `★ ${name.toUpperCase()}` : name.toUpperCase()) : 'TBD';
+			row.textContent = name ? (isWinner ? `★ ${name.toUpperCase()}` : name.toUpperCase()) : i18n.t('tournament_tbd');
 			return row;
 		};
 
@@ -816,7 +782,7 @@ export class TournamentOnlineScreen {
 		if (m.played) {
 			const doneTag = document.createElement('div');
 			doneTag.className = 'font-pixel text-[6px] text-purple-700 tracking-widest text-right mt-0.5';
-			doneTag.textContent = 'PLAYED';
+			doneTag.textContent = i18n.t('tournament_played');
 			card.appendChild(doneTag);
 		}
 
@@ -825,13 +791,12 @@ export class TournamentOnlineScreen {
 
 	private _roundName(roundIdx: number, totalRounds: number): string {
 		const remaining = totalRounds - roundIdx;
-		if (remaining === 1) return 'FINAL';
-		if (remaining === 2) return 'SEMI-FINAL';
-		if (remaining === 3) return 'QUARTER-FINAL';
-		return `ROUND ${roundIdx + 1}`;
+		if (remaining === 1) return i18n.t('tournament_final');
+		if (remaining === 2) return i18n.t('tournament_semi_final');
+		if (remaining === 3) return i18n.t('tournament_quarter_final');
+		return `${i18n.t('tournament_round')} ${roundIdx + 1}`;
 	}
 
-	// ─── Error display ───────────────────────────────────────────────────────
 
 	private _showError(msg: string): void {
 		const existing = document.getElementById('tournament-online-error');
@@ -845,12 +810,11 @@ export class TournamentOnlineScreen {
 			'p-3 w-72',
 			'font-pixel text-[8px] text-red-400 tracking-wide',
 		].join(' ');
-		toast.textContent = `ERROR: ${msg.toUpperCase()}`;
+		toast.textContent = `${i18n.t('tournament_error')}: ${msg.toUpperCase()}`;
 		document.body.appendChild(toast);
 		setTimeout(() => toast.remove(), 4000);
 	}
 
-	// ─── DOM helpers ─────────────────────────────────────────────────────────
 
 	private _makeWrap(maxW = 'max-w-lg'): HTMLDivElement {
 		const wrap = document.createElement('div');
