@@ -29,6 +29,8 @@ import { GameManager } from './engine/game/GameManager.js';
 import { GameEngine } from './engine/core/GameEngine.js';
 import { SceneManager } from './engine/render/SceneManager.js';
 import { CollisionDetection } from './engine/physics/CollisionDetection.js';
+import { isMobile, TouchControls } from './engine/ui/TouchControls.js';
+import type { TouchRowConfig } from './engine/ui/TouchControls.js';
 
 // ─── Oyun sabitleri ────────────────────────────────────────────────────────────
 
@@ -39,6 +41,7 @@ const ARENA_HEIGHT = 12;
 
 let engineInstance: GameEngine | null = null;
 let isInitialized = false;
+let touchControlsInstance: TouchControls | null = null;
 
 // ─── Yardımcı: UI'ya skor gönder ──────────────────────────────────────────────
 
@@ -80,6 +83,8 @@ function initGame(
 ): void {
 	if (isInitialized) {
 		// Önceki instance'ı tam temizle
+		touchControlsInstance?.dispose();
+		touchControlsInstance = null;
 		engineInstance?.dispose();
 		engineInstance = null;
 		isInitialized = false;
@@ -108,7 +113,14 @@ function initGame(
 
 	const sceneManager = new SceneManager(engine);
 	sceneManager.setupDefaultLighting();
-	sceneManager.setupDefaultCamera();
+
+	const mobile = isMobile();
+	if (mobile) {
+		sceneManager.setupMobileTopDownCamera(Vector3.Zero());
+	} else {
+		sceneManager.setupDefaultCamera();
+	}
+
 	const scene = sceneManager.getScene();
 
 	// ── Yöneticiler ──────────────────────────────────────────────
@@ -116,7 +128,7 @@ function initGame(
 	GameStateManager.getInstance(); // motoru aktif tut
 
 	gameManager.initialize({
-		maxScore: 7,
+		maxScore: 5,
 		ballSpeed: 7,
 		paddleSpeed: (settings?.paddleSpeed as number) ?? 8,
 	});
@@ -355,6 +367,39 @@ function initGame(
 	engine.setScene(scene);
 	engine.start();
 
+	// ── Mobil dokunmatik kontroller ───────────────────────────────
+	if (mobile) {
+		const p1UpKey = (settings?.player1Up as string) ?? 'w';
+		const p1DownKey = (settings?.player1Down as string) ?? 's';
+		const p2UpKey = (settings?.player2Up as string) ?? 'ArrowUp';
+		const p2DownKey = (settings?.player2Down as string) ?? 'ArrowDown';
+
+		// alpha = 0 → ekranda sol = +Z, sağ = -Z
+		// Positive key (+Z) → ekranda sol, Negative key (-Z) → ekranda sağ
+		touchControlsInstance = new TouchControls([
+			{
+				position: 'top',
+				config: {
+					leftKey: p2UpKey,
+					leftCode: toEventCode(p2UpKey),
+					rightKey: p2DownKey,
+					rightCode: toEventCode(p2DownKey),
+				},
+			},
+			{
+				position: 'bottom',
+				config: {
+					leftKey: p1UpKey,
+					leftCode: toEventCode(p1UpKey),
+					rightKey: p1DownKey,
+					rightCode: toEventCode(p1DownKey),
+				},
+			},
+		]);
+		const gameContainer = canvas.parentElement;
+		if (gameContainer) touchControlsInstance.mount(gameContainer);
+	}
+
 	// Oyunu başlat
 	gameManager.startGame();
 	resetBall();
@@ -373,6 +418,8 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 			onlineWsCleanup();
 			onlineWsCleanup = null;
 		}
+		touchControlsInstance?.dispose();
+		touchControlsInstance = null;
 		engineInstance?.dispose();
 		engineInstance = null;
 		isInitialized = false;
@@ -393,7 +440,15 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 
 	const sceneManager = new SceneManager(engine);
 	sceneManager.setupDefaultLighting();
-	sceneManager.setupDefaultCamera();
+
+	const onlineMobile = isMobile();
+	
+	if (onlineMobile) {
+		sceneManager.setupMobileTopDownCamera(Vector3.Zero(), 0);
+	} else {
+		sceneManager.setupDefaultCamera();
+	}
+
 	const scene = sceneManager.getScene();
 
 	// Online state
@@ -510,6 +565,37 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 				case 'match_found':
 					myPlayerNumber = msg.playerNumber as 1 | 2;
 					opponentName = msg.opponentName ?? 'Opponent';
+
+					// Kamerayı oyuncunun paddle'ı alta gelecek şekilde döndür
+					{
+						const cam = sceneManager.getCamera();
+						if (cam) {
+							// P1 → alpha=PI (P1 altta), P2 → alpha=0 (P2 altta)
+							const alpha = myPlayerNumber === 1 ? Math.PI : 0;
+							cam.alpha = alpha;
+							cam.lowerAlphaLimit = alpha;
+							cam.upperAlphaLimit = alpha;
+						}
+					}
+
+					// Mobilde dokunmatik butonlar
+					if (onlineMobile) {
+						touchControlsInstance?.dispose();
+						if (myPlayerNumber === 1) {
+							touchControlsInstance = new TouchControls([{
+								position: 'bottom',
+								config: { leftKey: 'w', leftCode: 'KeyW', rightKey: 's', rightCode: 'KeyS' },
+							}]);
+						} else {
+							touchControlsInstance = new TouchControls([{
+								position: 'bottom',
+								config: { leftKey: 's', leftCode: 'KeyS', rightKey: 'w', rightCode: 'KeyW' },
+							}]);
+						}
+						const gameContainer = canvas?.parentElement;
+						if (gameContainer) touchControlsInstance.mount(gameContainer);
+					}
+
 					window.dispatchEvent(
 						new CustomEvent('pong:online:matchFound', {
 							detail: {
@@ -650,6 +736,8 @@ window.addEventListener('pong:stop', () => {
 		onlineWsCleanup();
 		onlineWsCleanup = null;
 	}
+	touchControlsInstance?.dispose();
+	touchControlsInstance = null;
 	if (isInitialized) {
 		engineInstance?.dispose();
 		engineInstance = null;

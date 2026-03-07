@@ -29,7 +29,8 @@ export class GameEngine
 		this.engine = new Engine(this.canvas, config.antialias,
 		{
 			preserveDrawingBuffer	: true,
-			stencil					: true
+			stencil					: true,
+			adaptToDeviceRatio		: true
 		});
 
 		const targetFPS		= config.targetFPS || 60;

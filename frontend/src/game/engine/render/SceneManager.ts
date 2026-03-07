@@ -50,6 +50,32 @@ export class SceneManager
 		return this.camera;
 	}
 
+	public setupMobileTopDownCamera(
+		target: Vector3 = Vector3.Zero(),
+		alpha: number = Math.PI,
+		radius: number = 28 
+	): ArcRotateCamera {
+		this.camera = new ArcRotateCamera(
+			'camera',
+			alpha,
+			0.01,
+			radius,
+			target,
+			this.scene
+		);
+
+		this.camera.detachControl();
+
+		this.camera.lowerAlphaLimit = alpha;
+		this.camera.upperAlphaLimit = alpha;
+		this.camera.lowerBetaLimit = 0.01;
+		this.camera.upperBetaLimit = 0.01;
+		this.camera.lowerRadiusLimit = radius;
+		this.camera.upperRadiusLimit = radius;
+
+		return this.camera;
+	}
+
 	public getCamera(): ArcRotateCamera | null
 	{
 		return this.camera;
