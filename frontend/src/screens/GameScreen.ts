@@ -1,5 +1,6 @@
 import { Router } from '../core/Router.js';
 import { state } from '../core/StateManager.js';
+import { i18n } from '../core/i18n.js';
 import { Scoreboard } from '../components/Scoreboard.js';
 import { Button } from '../components/Button.js';
 import { getToken } from '../utils/api.js';
@@ -81,7 +82,7 @@ export class GameScreen {
 		} else {
 			this.canvas.className = 'w-full h-full block';
 		}
-		this.canvas.setAttribute('aria-label', 'Pong game canvas');
+		this.canvas.setAttribute('aria-label', i18n.t('game_canvas_label'));
 		gameArea.appendChild(this.canvas);
 
 		this.pauseOverlay = this.buildPauseOverlay();
@@ -175,12 +176,12 @@ export class GameScreen {
 		const title = document.createElement('div');
 		title.className =
 			'font-pixel text-2xl text-purple-300 tracking-widest mb-4 neon-glow-text animate-pulse';
-		title.textContent = 'READY?';
+		title.textContent = i18n.t('game_ready');
 		overlay.appendChild(title);
 
 		const hint = document.createElement('div');
 		hint.className = 'font-pixel text-sm text-purple-500 tracking-widest';
-		hint.textContent = isMobile() ? 'TAP TO START' : 'PRESS SPACE TO START';
+		hint.textContent = isMobile() ? i18n.t('game_tap_start') : i18n.t('game_press_space');
 		overlay.appendChild(hint);
 
 		return overlay;
@@ -262,18 +263,18 @@ export class GameScreen {
 
 				const vs = document.createElement('div');
 				vs.className = 'font-pixel text-lg text-purple-300 tracking-widest mb-2';
-				vs.textContent = `VS ${opponentName.toUpperCase()}`;
+				vs.textContent = `${i18n.t('tournament_vs')} ${opponentName.toUpperCase()}`;
 				this.matchmakingOverlay.appendChild(vs);
 
 				const ready = document.createElement('div');
 				ready.className =
 					'font-pixel text-2xl text-purple-200 tracking-widest mb-4 neon-glow-text animate-pulse';
-				ready.textContent = 'READY?';
+				ready.textContent = i18n.t('game_ready');
 				this.matchmakingOverlay.appendChild(ready);
 
 				const hint = document.createElement('div');
 				hint.className = 'font-pixel text-sm text-purple-500 tracking-widest';
-				hint.textContent = isMobile() ? 'TAP TO START' : 'PRESS SPACE TO START';
+				hint.textContent = isMobile() ? i18n.t('game_tap_start') : i18n.t('game_press_space');
 				this.matchmakingOverlay.appendChild(hint);
 
 				const doReady = () => {
@@ -290,7 +291,7 @@ export class GameScreen {
 						this.matchmakingOverlay.appendChild(spinner);
 						const waiting = document.createElement('div');
 						waiting.className = 'font-pixel text-lg text-purple-300 tracking-widest';
-						waiting.textContent = 'WAITING FOR OPPONENT...';
+						waiting.textContent = i18n.t('game_waiting_opponent');
 						this.matchmakingOverlay.appendChild(waiting);
 					}
 				};
@@ -316,7 +317,7 @@ export class GameScreen {
 		this.onlineOpponentLeftHandler = () => {
 			if (this.gameHasEnded) return;
 			this.onlineOpponentId = null;
-			this.showOnlineDisconnectOverlay('OPPONENT DISCONNECTED');
+			this.showOnlineDisconnectOverlay(i18n.t('game_opponent_disconnected'));
 		};
 		window.addEventListener('pong:online:opponentLeft', this.onlineOpponentLeftHandler);
 
@@ -334,7 +335,7 @@ export class GameScreen {
 		this.onlineRematchRequestedHandler = () => {
 			const btnEl = this.element.querySelector('.rematch-request-btn') as HTMLButtonElement | null;
 			if (btnEl && !btnEl.disabled) {
-				btnEl.textContent = 'OPPONENT WANTS REMATCH!';
+				btnEl.textContent = i18n.t('game_opponent_wants_rematch');
 				btnEl.classList.add('animate-pulse');
 			}
 		};
@@ -453,11 +454,11 @@ export class GameScreen {
 
 		const title = document.createElement('div');
 		title.className = 'font-pixel text-2xl text-purple-300 tracking-widest mb-8 neon-glow-text';
-		title.textContent = 'PAUSED';
+		title.textContent = i18n.t('game_paused');
 		overlay.appendChild(title);
 
 		const resumeBtn = new Button({
-			text: 'RESUME',
+			text: i18n.t('game_resume'),
 			shortcut: '[P]',
 			onClick: () => this.togglePause(),
 			variant: 'primary',
@@ -469,7 +470,7 @@ export class GameScreen {
 		overlay.appendChild(gap);
 
 		const menuBtn = new Button({
-			text: 'MAIN MENU',
+			text: i18n.t('game_main_menu'),
 			shortcut: '[ESC]',
 			onClick: () => {
 				state.set('isPaused', false);
@@ -507,17 +508,17 @@ export class GameScreen {
 			'mb-2',
 			'neon-glow-text',
 		].join(' ');
-		text.textContent = 'GAME OVER';
+		text.textContent = i18n.t('game_over');
 		overlay.appendChild(text);
 
 		const winnerText = document.createElement('div');
 		winnerText.className = 'font-pixel text-sm text-purple-200 tracking-widest mb-8';
-		winnerText.textContent = `${winner.toUpperCase()} WINS!`;
+		winnerText.textContent = `${winner.toUpperCase()} ${i18n.t('game_wins')}`;
 		overlay.appendChild(winnerText);
 
 		if (isTournamentOnline) {
 			const backBtn = new Button({
-				text: 'BACK TO TOURNAMENT →',
+				text: i18n.t('game_back_tournament'),
 				onClick: () => {
 					overlay.remove();
 					state.set('isPaused', false);
@@ -529,7 +530,7 @@ export class GameScreen {
 		} else {
 			if (!this.wasInviteGame) {
 				const rematchBtn = new Button({
-					text: 'REMATCH',
+					text: i18n.t('game_rematch'),
 					onClick: () => {
 						overlay.remove();
 						state.set('isPaused', false);
@@ -555,12 +556,12 @@ export class GameScreen {
 			} else if (this.onlineOpponentId !== null) {
 				const opponentId = this.onlineOpponentId;
 				const rematchBtn = new Button({
-					text: 'REMATCH',
+					text: i18n.t('game_rematch'),
 					onClick: () => {
 						ChatService.sendPongRematchRequest(opponentId);
 						const btnEl = overlay.querySelector('.rematch-request-btn') as HTMLButtonElement | null;
 						if (btnEl) {
-							btnEl.textContent = 'WAITING FOR OPPONENT...';
+							btnEl.textContent = i18n.t('game_waiting_opponent');
 							btnEl.disabled = true;
 						}
 					},
@@ -576,7 +577,7 @@ export class GameScreen {
 			}
 
 			const menuBtn = new Button({
-				text: 'MAIN MENU',
+				text: i18n.t('game_main_menu'),
 				onClick: () => {
 					overlay.remove();
 					this.router.navigate('/menu');
@@ -615,16 +616,16 @@ export class GameScreen {
 		const mode = state.get('gameMode');
 		if (mode === 'online') {
 			bar.innerHTML = `
-        <span>W/S or ↑/↓ — MOVE</span>
-        <span class="text-purple-700">[ESC] DISCONNECT</span>
-        <span class="text-green-700">● ONLINE</span>
+        <span>${i18n.t('game_online_move')}</span>
+        <span class="text-purple-700">${i18n.t('game_online_disconnect')}</span>
+        <span class="text-green-700">${i18n.t('game_online_status')}</span>
       `;
 		} else {
 			const s = state.get('settings');
 			bar.innerHTML = `
-        <span>${s.player1Up.toUpperCase()}/${s.player1Down.toUpperCase()} — P1 MOVE</span>
-        <span class="text-purple-700">[ESC]/[P] PAUSE · [F] FULLSCREEN</span>
-        <span>${s.player2Up === 'ArrowUp' ? '↑' : s.player2Up}/${s.player2Down === 'ArrowDown' ? '↓' : s.player2Down} — P2 MOVE</span>
+        <span>${s.player1Up.toUpperCase()}/${s.player1Down.toUpperCase()} — ${i18n.t('game_p1_move')}</span>
+        <span class="text-purple-700">${i18n.t('game_local_controls')}</span>
+        <span>${s.player2Up === 'ArrowUp' ? '↑' : s.player2Up}/${s.player2Down === 'ArrowDown' ? '↓' : s.player2Down} — ${i18n.t('game_p2_move')}</span>
       `;
 		}
 
@@ -655,17 +656,17 @@ export class GameScreen {
 
 		const title = document.createElement('div');
 		title.className = 'font-pixel text-lg text-purple-300 tracking-widest mb-2';
-		title.textContent = isInvite ? 'JOINING MATCH...' : 'FINDING OPPONENT...';
+		title.textContent = isInvite ? i18n.t('game_joining_match') : i18n.t('game_finding_opponent');
 		overlay.appendChild(title);
 
 		const status = document.createElement('div');
 		status.className = 'font-mono text-xs text-purple-600 tracking-widest mm-status';
-		status.textContent = isInvite ? 'connecting to room' : 'connecting to server';
+		status.textContent = isInvite ? i18n.t('game_connecting_room') : i18n.t('game_connecting_server');
 		overlay.appendChild(status);
 
 		if (!isInvite) {
 			const cancelBtn = new Button({
-				text: 'CANCEL',
+				text: i18n.t('game_cancel'),
 				onClick: () => {
 					window.dispatchEvent(new CustomEvent('pong:stop'));
 					this.router.navigate('/menu');
@@ -708,7 +709,7 @@ export class GameScreen {
 		const isOnlineTournament = !!state.get('onlineTournament');
 		if (isOnlineTournament) {
 			const tourBtn = new Button({
-				text: 'BACK TO TOURNAMENT',
+				text: i18n.t('game_back_tournament_btn'),
 				onClick: () => {
 					overlay.remove();
 					state.set('isPaused', false);
@@ -720,7 +721,7 @@ export class GameScreen {
 		}
 
 		const menuBtn = new Button({
-			text: isOnlineTournament ? 'MAIN MENU' : 'MAIN MENU',
+			text: i18n.t('game_main_menu'),
 			onClick: () => {
 				overlay.remove();
 				window.dispatchEvent(new CustomEvent('pong:stop'));

@@ -195,6 +195,33 @@ export interface Translations {
 	tfa_back: string;
 	tfa_loading: string;
 	tfa_error: string;
+
+	game_ready: string;
+	game_tap_start: string;
+	game_press_space: string;
+	game_paused: string;
+	game_resume: string;
+	game_main_menu: string;
+	game_over: string;
+	game_wins: string;
+	game_rematch: string;
+	game_back_tournament: string;
+	game_waiting_opponent: string;
+	game_opponent_wants_rematch: string;
+	game_opponent_disconnected: string;
+	game_finding_opponent: string;
+	game_joining_match: string;
+	game_connecting_server: string;
+	game_connecting_room: string;
+	game_cancel: string;
+	game_online_move: string;
+	game_online_disconnect: string;
+	game_online_status: string;
+	game_p1_move: string;
+	game_p2_move: string;
+	game_local_controls: string;
+	game_canvas_label: string;
+	game_back_tournament_btn: string;
 }
 
 const en: Translations = {
@@ -393,6 +420,33 @@ const en: Translations = {
 	tfa_back: '← BACK TO LOGIN',
 	tfa_loading: 'VERIFYING...',
 	tfa_error: 'Invalid code. Try again.',
+
+	game_ready: 'READY?',
+	game_tap_start: 'TAP TO START',
+	game_press_space: 'PRESS SPACE TO START',
+	game_paused: 'PAUSED',
+	game_resume: 'RESUME',
+	game_main_menu: 'MAIN MENU',
+	game_over: 'GAME OVER',
+	game_wins: 'WINS!',
+	game_rematch: 'REMATCH',
+	game_back_tournament: 'BACK TO TOURNAMENT →',
+	game_waiting_opponent: 'WAITING FOR OPPONENT...',
+	game_opponent_wants_rematch: 'OPPONENT WANTS REMATCH!',
+	game_opponent_disconnected: 'OPPONENT DISCONNECTED',
+	game_finding_opponent: 'FINDING OPPONENT...',
+	game_joining_match: 'JOINING MATCH...',
+	game_connecting_server: 'connecting to server',
+	game_connecting_room: 'connecting to room',
+	game_cancel: 'CANCEL',
+	game_online_move: 'W/S or ↑/↓ — MOVE',
+	game_online_disconnect: '[ESC] DISCONNECT',
+	game_online_status: '● ONLINE',
+	game_p1_move: 'P1 MOVE',
+	game_p2_move: 'P2 MOVE',
+	game_local_controls: '[ESC]/[P] PAUSE · [F] FULLSCREEN',
+	game_canvas_label: 'Pong game canvas',
+	game_back_tournament_btn: 'BACK TO TOURNAMENT',
 };
 
 const tr: Translations = {
@@ -590,6 +644,33 @@ const tr: Translations = {
 	tfa_back: '← GİRİŞE DÖN',
 	tfa_loading: 'DOĞRULANIYOR...',
 	tfa_error: 'Hatalı kod. Tekrar deneyin.',
+
+	game_ready: 'HAZIR MISIN?',
+	game_tap_start: 'BAŞLAMAK İÇİN DOKUN',
+	game_press_space: 'BAŞLAMAK İÇİN BOŞLUK TUŞUNA BAS',
+	game_paused: 'DURAKLATILDI',
+	game_resume: 'DEVAM ET',
+	game_main_menu: 'ANA MENÜ',
+	game_over: 'OYUN BİTTİ',
+	game_wins: 'KAZANDI!',
+	game_rematch: 'TEKRAR OYNA',
+	game_back_tournament: 'TURNUVAYA DÖN →',
+	game_waiting_opponent: 'RAKİP BEKLENİYOR...',
+	game_opponent_wants_rematch: 'RAKİP TEKRAR OYNAMAK İSTİYOR!',
+	game_opponent_disconnected: 'RAKİP BAĞLANTIYI KESTİ',
+	game_finding_opponent: 'RAKİP ARANIYOR...',
+	game_joining_match: 'MAÇA KATILINIYOR...',
+	game_connecting_server: 'sunucuya bağlanılıyor',
+	game_connecting_room: 'odaya bağlanılıyor',
+	game_cancel: 'İPTAL',
+	game_online_move: 'W/S veya ↑/↓ — HAREKET',
+	game_online_disconnect: '[ESC] BAĞLANTIYI KES',
+	game_online_status: '● ÇEVRİMİÇİ',
+	game_p1_move: 'O1 HAREKET',
+	game_p2_move: 'O2 HAREKET',
+	game_local_controls: '[ESC]/[P] DURAKLAT · [F] TAM EKRAN',
+	game_canvas_label: 'Pong oyun alanı',
+	game_back_tournament_btn: 'TURNUVAYA DÖN',
 };
 
 const fr: Translations = {
@@ -787,6 +868,33 @@ const fr: Translations = {
 	tfa_back: '← RETOUR CONNEXION',
 	tfa_loading: 'VÉRIFICATION...',
 	tfa_error: 'Code invalide. Réessayez.',
+
+	game_ready: 'PRÊT ?',
+	game_tap_start: 'APPUYEZ POUR COMMENCER',
+	game_press_space: 'APPUYEZ SUR ESPACE',
+	game_paused: 'PAUSE',
+	game_resume: 'REPRENDRE',
+	game_main_menu: 'MENU PRINCIPAL',
+	game_over: 'FIN DE PARTIE',
+	game_wins: 'GAGNE !',
+	game_rematch: 'REVANCHE',
+	game_back_tournament: 'RETOUR AU TOURNOI →',
+	game_waiting_opponent: "EN ATTENTE DE L'ADVERSAIRE...",
+	game_opponent_wants_rematch: "L'ADVERSAIRE VEUT UNE REVANCHE !",
+	game_opponent_disconnected: "L'ADVERSAIRE S'EST DÉCONNECTÉ",
+	game_finding_opponent: 'RECHERCHE D\'ADVERSAIRE...',
+	game_joining_match: 'CONNEXION AU MATCH...',
+	game_connecting_server: 'connexion au serveur',
+	game_connecting_room: 'connexion à la salle',
+	game_cancel: 'ANNULER',
+	game_online_move: 'W/S ou ↑/↓ — BOUGER',
+	game_online_disconnect: '[ESC] DÉCONNECTER',
+	game_online_status: '● EN LIGNE',
+	game_p1_move: 'J1 BOUGER',
+	game_p2_move: 'J2 BOUGER',
+	game_local_controls: '[ESC]/[P] PAUSE · [F] PLEIN ÉCRAN',
+	game_canvas_label: 'Zone de jeu Pong',
+	game_back_tournament_btn: 'RETOUR AU TOURNOI',
 };
 
 const LOCALES: Record<Locale, Translations> = { en, tr, fr };
