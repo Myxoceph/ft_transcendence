@@ -24,6 +24,8 @@ export type { PlayerScore, GameConfig as GameManagerConfig } from './engine/game
 export { UIManager } from './engine/ui/UIManager.js';
 export { HUDController } from './engine/ui/HUDController.js';
 export { MenuController } from './engine/ui/MenuController.js';
+export { TouchControls, isMobile } from './engine/ui/TouchControls.js';
+export type { TouchRowConfig } from './engine/ui/TouchControls.js';
 
 // Network System (YENİ)
 export { NetworkManager } from './engine/network/NetworkManager.js';

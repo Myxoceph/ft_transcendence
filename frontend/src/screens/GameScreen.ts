@@ -4,6 +4,7 @@ import { Scoreboard } from '../components/Scoreboard.js';
 import { Button } from '../components/Button.js';
 import { getToken } from '../utils/api.js';
 import { ChatService } from '../utils/ChatService.js';
+import { isMobile } from '../game/engine/ui/TouchControls.js';
 
 export class GameScreen {
 	private router: Router;
@@ -73,7 +74,13 @@ export class GameScreen {
 
 		this.canvas = document.createElement('canvas');
 		this.canvas.id = 'gameCanvas';
-		this.canvas.className = 'w-full h-full block';
+		if (isMobile()) {
+			// Mobilde arena oranını koru (top-down: 12:20 = 3:5)
+			this.canvas.className = 'max-w-full max-h-full block';
+			this.canvas.style.aspectRatio = '3 / 5';
+		} else {
+			this.canvas.className = 'w-full h-full block';
+		}
 		this.canvas.setAttribute('aria-label', 'Pong game canvas');
 		gameArea.appendChild(this.canvas);
 
@@ -124,14 +131,23 @@ export class GameScreen {
 		const container = this.element.querySelector('#game-container');
 		if (container) container.appendChild(this.startOverlay);
 
-		this.spaceStartHandler = (e: KeyboardEvent) => {
-			if (e.code === 'Space') {
+		if (isMobile()) {
+			// Mobil: overlay'a dokunarak başlat
+			this.startOverlay.addEventListener('touchstart', (e: Event) => {
 				e.preventDefault();
 				this.hideStartOverlay();
 				this.dispatchGameStart();
-			}
-		};
-		window.addEventListener('keydown', this.spaceStartHandler);
+			}, { passive: false, once: true });
+		} else {
+			this.spaceStartHandler = (e: KeyboardEvent) => {
+				if (e.code === 'Space') {
+					e.preventDefault();
+					this.hideStartOverlay();
+					this.dispatchGameStart();
+				}
+			};
+			window.addEventListener('keydown', this.spaceStartHandler);
+		}
 	}
 
 	private hideStartOverlay(): void {
@@ -164,7 +180,7 @@ export class GameScreen {
 
 		const hint = document.createElement('div');
 		hint.className = 'font-pixel text-sm text-purple-500 tracking-widest';
-		hint.textContent = 'PRESS SPACE TO START';
+		hint.textContent = isMobile() ? 'TAP TO START' : 'PRESS SPACE TO START';
 		overlay.appendChild(hint);
 
 		return overlay;
@@ -257,31 +273,42 @@ export class GameScreen {
 
 				const hint = document.createElement('div');
 				hint.className = 'font-pixel text-sm text-purple-500 tracking-widest';
-				hint.textContent = 'PRESS SPACE TO START';
+				hint.textContent = isMobile() ? 'TAP TO START' : 'PRESS SPACE TO START';
 				this.matchmakingOverlay.appendChild(hint);
 
-				this.spaceStartHandler = (ev: KeyboardEvent) => {
-					if (ev.code === 'Space') {
-						ev.preventDefault();
-						if (this.spaceStartHandler) {
-							window.removeEventListener('keydown', this.spaceStartHandler);
-							this.spaceStartHandler = null;
-						}
-						window.dispatchEvent(new CustomEvent('pong:online:playerReady'));
-						if (this.matchmakingOverlay) {
-							this.matchmakingOverlay.innerHTML = '';
-							const spinner = document.createElement('div');
-							spinner.className =
-								'w-12 h-12 border-4 border-purple-700 border-t-purple-300 rounded-full animate-spin mb-6';
-							this.matchmakingOverlay.appendChild(spinner);
-							const waiting = document.createElement('div');
-							waiting.className = 'font-pixel text-lg text-purple-300 tracking-widest';
-							waiting.textContent = 'WAITING FOR OPPONENT...';
-							this.matchmakingOverlay.appendChild(waiting);
-						}
+				const doReady = () => {
+					if (this.spaceStartHandler) {
+						window.removeEventListener('keydown', this.spaceStartHandler);
+						this.spaceStartHandler = null;
+					}
+					window.dispatchEvent(new CustomEvent('pong:online:playerReady'));
+					if (this.matchmakingOverlay) {
+						this.matchmakingOverlay.innerHTML = '';
+						const spinner = document.createElement('div');
+						spinner.className =
+							'w-12 h-12 border-4 border-purple-700 border-t-purple-300 rounded-full animate-spin mb-6';
+						this.matchmakingOverlay.appendChild(spinner);
+						const waiting = document.createElement('div');
+						waiting.className = 'font-pixel text-lg text-purple-300 tracking-widest';
+						waiting.textContent = 'WAITING FOR OPPONENT...';
+						this.matchmakingOverlay.appendChild(waiting);
 					}
 				};
-				window.addEventListener('keydown', this.spaceStartHandler);
+
+				if (isMobile()) {
+					this.matchmakingOverlay.addEventListener('touchstart', (ev: Event) => {
+						ev.preventDefault();
+						doReady();
+					}, { passive: false, once: true });
+				} else {
+					this.spaceStartHandler = (ev: KeyboardEvent) => {
+						if (ev.code === 'Space') {
+							ev.preventDefault();
+							doReady();
+						}
+					};
+					window.addEventListener('keydown', this.spaceStartHandler);
+				}
 			}
 		};
 		window.addEventListener('pong:online:matchFound', this.onlineMatchFoundHandler);
@@ -564,6 +591,13 @@ export class GameScreen {
 
 	private buildControlsBar(): HTMLDivElement {
 		const bar = document.createElement('div');
+
+		// Mobilde klavye kontrol barını gizle
+		if (isMobile()) {
+			bar.style.display = 'none';
+			return bar;
+		}
+
 		bar.className = [
 			'flex',
 			'items-center',
