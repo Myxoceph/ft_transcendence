@@ -48,7 +48,7 @@ export class SettingsScreen {
 			'hover:text-purple-200 transition-colors duration-150',
 			'cursor-pointer focus:outline-none',
 		].join(' ');
-		backBtn.innerHTML = '&#9664; BACK';
+		backBtn.textContent = i18n.t('common_back');
 		backBtn.addEventListener('click', () => {
 			this.save();
 		});
@@ -374,7 +374,7 @@ export class SettingsScreen {
 
 		const labelEl = document.createElement('span');
 		labelEl.className = 'font-mono text-sm text-purple-300';
-		labelEl.textContent = 'Fullscreen';
+		labelEl.textContent = 'Fullscreena';
 		row.appendChild(labelEl);
 
 		const btn = new Button({

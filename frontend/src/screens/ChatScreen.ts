@@ -76,6 +76,9 @@ export class ChatScreen {
 	private frTabBtn: HTMLButtonElement | null = null;
 	private msgTabBtn: HTMLButtonElement | null = null;
 	private connBadgeEl: HTMLSpanElement | null = null;
+	private leftPanelEl: HTMLDivElement | null = null;
+	private sidebarOverlayEl: HTMLDivElement | null = null;
+	private sidebarOpen = false;
 
 	private unsubs: Array<() => void> = [];
 	private pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -187,6 +190,9 @@ export class ChatScreen {
 		}
 		this.newChatOverlay?.remove();
 		this.newChatOverlay = null;
+		this.sidebarOverlayEl?.remove();
+		this.sidebarOverlayEl = null;
+		this.sidebarOpen = false;
 		this.el.remove();
 		this.activeConv = null;
 		this.messages = [];
@@ -206,10 +212,18 @@ export class ChatScreen {
 		const left = document.createElement('div');
 		left.className = 'flex items-center gap-3';
 
+		/* hamburger button – visible only on mobile */
+		const hamburger = document.createElement('button');
+		hamburger.className =
+			'md:hidden font-pixel text-sm text-purple-400 hover:text-purple-200 transition-colors duration-150 focus:outline-none';
+		hamburger.textContent = '☰';
+		hamburger.addEventListener('click', () => this.toggleSidebar());
+		left.appendChild(hamburger);
+
 		const backBtn = document.createElement('button');
 		backBtn.className =
 			'font-pixel text-[8px] text-purple-500 hover:text-purple-200 transition-colors duration-150 focus:outline-none';
-		backBtn.textContent = '◀ BACK';
+		backBtn.textContent = i18n.t('common_back');
 		backBtn.addEventListener('click', () => this.router.navigate('/menu'));
 		left.appendChild(backBtn);
 
@@ -231,7 +245,7 @@ export class ChatScreen {
 
 		const hint = document.createElement('span');
 		hint.className = 'font-mono text-[9px] text-purple-800 hidden sm:block';
-		hint.textContent = '[ESC] to go back  •  [ENTER] to send';
+		hint.textContent = i18n.t('chat_hint');
 		h.appendChild(hint);
 
 		return h;
@@ -256,7 +270,13 @@ export class ChatScreen {
 			'w-64 flex-shrink-0',
 			'border-r border-purple-900/50',
 			'overflow-hidden',
+			/* mobile: fixed off-screen, slide in */
+			'fixed inset-y-0 left-0 z-40 bg-[#1F1135]',
+			'transform -translate-x-full transition-transform duration-300',
+			/* desktop: normal flow */
+			'md:relative md:translate-x-0 md:z-auto',
 		].join(' ');
+		this.leftPanelEl = panel;
 
 		const tabBar = document.createElement('div');
 		tabBar.className = 'flex border-b border-purple-900/50 flex-shrink-0';
@@ -330,12 +350,13 @@ export class ChatScreen {
 		bannerName.textContent = me?.username ?? me?.email?.split('@')[0] ?? 'User';
 		const bannerStatus = document.createElement('span');
 		bannerStatus.className = 'font-mono text-[8px] text-green-400';
-		bannerStatus.textContent = 'Online';
+		bannerStatus.textContent = i18n.t('common_online');
 		bannerInfo.append(bannerName, bannerStatus);
 		profileBanner.appendChild(bannerInfo);
 
 		profileBanner.addEventListener('click', () => {
 			this.showMyProfile().catch(() => {});
+			this.closeSidebar();
 		});
 
 		panel.appendChild(profileBanner);
@@ -439,7 +460,7 @@ export class ChatScreen {
 		this.statusDotEl = dot;
 		const statText = document.createElement('span');
 		statText.className = conv.status === 'online' ? 'text-green-400' : 'text-gray-500';
-		statText.textContent = conv.status === 'online' ? 'Online' : 'Offline';
+		statText.textContent = conv.status === 'online' ? i18n.t('common_online') : i18n.t('common_offline');
 		this.headerStatusEl = statText;
 		statusEl.append(dot, statText);
 
@@ -624,6 +645,7 @@ export class ChatScreen {
 		btn.addEventListener('click', () => {
 			this.openConversation(conv);
 			this.renderConvList();
+			this.closeSidebar();
 		});
 
 		return btn;
@@ -733,7 +755,7 @@ export class ChatScreen {
 			const name = this.activeConv.username ?? 'User';
 			const span = document.createElement('span');
 			span.className = 'font-mono text-[9px] text-purple-500 italic';
-			span.textContent = `${name} is typing`;
+			span.textContent = `${name} ${i18n.t('chat_is_typing')}`;
 			const dots = document.createElement('span');
 			dots.className = 'inline-flex gap-0.5 ml-1';
 			([0, 120, 240] as const).forEach((delay) => {
@@ -802,7 +824,7 @@ export class ChatScreen {
 		ch.className = 'flex items-center justify-between px-4 py-3 border-b border-purple-800/50';
 		const chTitle = document.createElement('span');
 		chTitle.className = 'font-pixel text-[9px] text-purple-300 tracking-widest uppercase';
-		chTitle.textContent = 'Start a Conversation';
+		chTitle.textContent = i18n.t('chat_start_conv');
 		const closeBtn = document.createElement('button');
 		closeBtn.className =
 			'font-mono text-xs text-purple-600 hover:text-purple-200 focus:outline-none transition-colors';
@@ -815,7 +837,7 @@ export class ChatScreen {
 		searchWrap.className = 'px-3 py-2 border-b border-purple-900/40';
 		const searchInput = document.createElement('input');
 		searchInput.type = 'text';
-		searchInput.placeholder = 'Search players…';
+		searchInput.placeholder = i18n.t('chat_search_players');
 		searchInput.className = [
 			'w-full bg-purple-950/40 border border-purple-800/60 rounded',
 			'px-3 py-1.5 font-mono text-xs text-purple-100 placeholder-purple-700',
@@ -836,7 +858,7 @@ export class ChatScreen {
 			if (filtered.length === 0) {
 				const empty = document.createElement('div');
 				empty.className = 'px-4 py-6 text-center font-mono text-[10px] text-purple-700';
-				empty.textContent = 'No players found';
+				empty.textContent = i18n.t('chat_no_players');
 				userList.appendChild(empty);
 				return;
 			}
@@ -867,7 +889,7 @@ export class ChatScreen {
 				uName.textContent = u.username ?? u.email.split('@')[0];
 				const uStatus = document.createElement('span');
 				uStatus.className = `font-mono text-[8px] ${u.status === 'online' ? 'text-green-400' : 'text-purple-700'}`;
-				uStatus.textContent = u.status === 'online' ? 'Online' : 'Offline';
+				uStatus.textContent = u.status === 'online' ? i18n.t('common_online') : i18n.t('common_offline');
 				info.append(uName, uStatus);
 				row.appendChild(info);
 
@@ -1020,7 +1042,7 @@ export class ChatScreen {
 			const secHdr = document.createElement('div');
 			secHdr.className =
 				'px-3 py-1.5 font-pixel text-[8px] text-yellow-500 tracking-widest uppercase';
-			secHdr.textContent = `Requests (${this.friendRequests.incoming.length})`;
+			secHdr.textContent = `${i18n.t('chat_requests')} (${this.friendRequests.incoming.length})`;
 			sec.appendChild(secHdr);
 			for (const req of this.friendRequests.incoming) sec.appendChild(this.buildRequestRow(req));
 			el.appendChild(sec);
@@ -1056,7 +1078,7 @@ export class ChatScreen {
 		acceptBtn.className =
 			'font-pixel text-[7px] px-1.5 py-0.5 bg-green-700/50 hover:bg-green-600/60 border border-green-600 text-green-300 rounded focus:outline-none';
 		acceptBtn.textContent = '✓';
-		acceptBtn.title = 'Accept';
+		acceptBtn.title = i18n.t('chat_accept');
 		acceptBtn.addEventListener('click', async () => {
 			await apiAcceptFriendRequest(req.user_id).catch(() => {});
 			this.loadFriends().catch(() => {});
@@ -1068,7 +1090,7 @@ export class ChatScreen {
 		rejectBtn.className =
 			'font-pixel text-[7px] px-1.5 py-0.5 bg-red-900/40 hover:bg-red-800/50 border border-red-800 text-red-400 rounded focus:outline-none';
 		rejectBtn.textContent = '✕';
-		rejectBtn.title = 'Reject';
+		rejectBtn.title = i18n.t('chat_reject');
 		rejectBtn.addEventListener('click', async () => {
 			await apiRemoveFriend(req.user_id).catch(() => {});
 			this.loadFriends().catch(() => {});
@@ -1104,12 +1126,13 @@ export class ChatScreen {
 		uName.textContent = f.username ?? `User #${f.user_id}`;
 		const uStat = document.createElement('span');
 		uStat.className = `font-mono text-[8px] ${f.is_online ? 'text-green-400' : 'text-purple-700'}`;
-		uStat.textContent = f.is_online ? 'Online' : 'Offline';
+		uStat.textContent = f.is_online ? i18n.t('common_online') : i18n.t('common_offline');
 		info.append(uName, uStat);
 		btn.appendChild(info);
 
 		btn.addEventListener('click', () => {
 			this.openFriendProfile(f);
+			this.closeSidebar();
 		});
 		return btn;
 	}
@@ -1296,7 +1319,7 @@ export class ChatScreen {
 			statsGrid.innerHTML = '';
 			const errEl = document.createElement('div');
 			errEl.className = 'col-span-3 font-mono text-[9px] text-purple-700 py-2 text-center';
-			errEl.textContent = 'Stats unavailable';
+			errEl.textContent = i18n.t('chat_stats_unavailable');
 			statsGrid.appendChild(errEl);
 		}
 	}
@@ -1353,7 +1376,7 @@ export class ChatScreen {
 		sDot.textContent = '⬤';
 		const sText = document.createElement('span');
 		sText.className = `font-mono text-xs ${f.is_online ? 'text-green-400' : 'text-gray-500'}`;
-		sText.textContent = f.is_online ? 'Online' : 'Offline';
+		sText.textContent = f.is_online ? i18n.t('common_online') : i18n.t('common_offline');
 		statusBadge.append(sDot, sText);
 		nameSection.append(displayName, statusBadge);
 		content.appendChild(nameSection);
@@ -1580,7 +1603,7 @@ export class ChatScreen {
 			statsGrid.innerHTML = '';
 			const errEl = document.createElement('div');
 			errEl.className = 'col-span-3 font-mono text-[9px] text-purple-700 py-2 text-center';
-			errEl.textContent = 'Stats unavailable';
+			errEl.textContent = i18n.t('chat_stats_unavailable');
 			statsGrid.appendChild(errEl);
 		}
 	}
@@ -1738,6 +1761,39 @@ export class ChatScreen {
 		this.msgPaneEl.appendChild(empty);
 	}
 
+	/* ── Sidebar toggle (mobile) ── */
+
+	private toggleSidebar(): void {
+		if (this.sidebarOpen) this.closeSidebar();
+		else this.openSidebar();
+	}
+
+	private openSidebar(): void {
+		if (this.sidebarOpen || !this.leftPanelEl) return;
+		this.sidebarOpen = true;
+		this.leftPanelEl.classList.remove('-translate-x-full');
+		this.leftPanelEl.classList.add('translate-x-0');
+
+		/* dark overlay behind sidebar */
+		const overlay = document.createElement('div');
+		overlay.className = 'fixed inset-0 z-30 bg-black/60 md:hidden transition-opacity duration-300';
+		overlay.addEventListener('click', () => this.closeSidebar());
+		this.sidebarOverlayEl = overlay;
+		this.el.appendChild(overlay);
+	}
+
+	private closeSidebar(): void {
+		if (!this.sidebarOpen || !this.leftPanelEl) return;
+		this.sidebarOpen = false;
+		this.leftPanelEl.classList.remove('translate-x-0');
+		this.leftPanelEl.classList.add('-translate-x-full');
+
+		if (this.sidebarOverlayEl) {
+			this.sidebarOverlayEl.remove();
+			this.sidebarOverlayEl = null;
+		}
+	}
+
 	private onFriendPresence(userId: number, online: boolean): void {
 		const f = this.friends.find((f) => f.user_id === userId);
 		if (f) {
@@ -1753,7 +1809,7 @@ export class ChatScreen {
 			const cls = online ? 'text-green-400' : 'text-gray-500';
 			this.statusDotEl.className = cls;
 			this.headerStatusEl.className = cls;
-			this.headerStatusEl.textContent = online ? 'Online' : 'Offline';
+			this.headerStatusEl.textContent = online ? i18n.t('common_online') : i18n.t('common_offline');
 		}
 	}
 
@@ -1784,7 +1840,7 @@ export class ChatScreen {
 		if (status === 'none') {
 			bar.appendChild(
 				mkBtn(
-					'+ FRIEND',
+					'+ ' + i18n.t('chat_add_friend'),
 					'bg-purple-800/40 hover:bg-purple-700/60 border-purple-700 text-purple-300',
 					async () => {
 						await apiSendFriendRequest(userId).catch(() => {});
@@ -1795,14 +1851,14 @@ export class ChatScreen {
 		} else if (status === 'friends') {
 			bar.appendChild(
 				mkBtn(
-					'✓ FRIENDS',
+					i18n.t('chat_friends_badge'),
 					'bg-green-900/30 border-green-800 text-green-500 cursor-default',
 					() => {}
 				)
 			);
 			bar.appendChild(
 				mkBtn(
-					'UNFRIEND',
+					i18n.t('chat_unfriend'),
 					'bg-red-900/20 hover:bg-red-800/30 border-red-900 text-red-500',
 					async () => {
 						if (!confirm('Remove friend?')) return;
@@ -1814,11 +1870,11 @@ export class ChatScreen {
 			);
 		} else if (status === 'request_sent') {
 			bar.appendChild(
-				mkBtn('● PENDING', 'border-yellow-800 text-yellow-500 cursor-default', () => {})
+				mkBtn('● ' + i18n.t('chat_pending'), 'border-yellow-800 text-yellow-500 cursor-default', () => {})
 			);
 			bar.appendChild(
 				mkBtn(
-					'CANCEL',
+					i18n.t('chat_cancel'),
 					'bg-red-900/20 hover:bg-red-800/30 border-red-900 text-red-400',
 					async () => {
 						await apiRemoveFriend(userId).catch(() => {});
@@ -1829,7 +1885,7 @@ export class ChatScreen {
 		} else if (status === 'request_received') {
 			bar.appendChild(
 				mkBtn(
-					'ACCEPT',
+					i18n.t('chat_accept'),
 					'bg-green-800/40 hover:bg-green-700/50 border-green-700 text-green-300',
 					async () => {
 						await apiAcceptFriendRequest(userId).catch(() => {});
@@ -1840,7 +1896,7 @@ export class ChatScreen {
 			);
 			bar.appendChild(
 				mkBtn(
-					'REJECT',
+					i18n.t('chat_reject'),
 					'bg-red-900/20 hover:bg-red-800/30 border-red-900 text-red-400',
 					async () => {
 						await apiRemoveFriend(userId).catch(() => {});
@@ -1849,10 +1905,10 @@ export class ChatScreen {
 				)
 			);
 		} else if (status === 'blocked_by_me') {
-			bar.appendChild(mkBtn('BLOCKED', 'border-gray-800 text-gray-500 cursor-default', () => {}));
+			bar.appendChild(mkBtn(i18n.t('chat_blocked'), 'border-gray-800 text-gray-500 cursor-default', () => {}));
 			bar.appendChild(
 				mkBtn(
-					'UNBLOCK',
+					i18n.t('chat_unblock'),
 					'bg-purple-800/40 hover:bg-purple-700/60 border-purple-700 text-purple-400',
 					async () => {
 						await apiUnblockUser(userId).catch(() => {});
@@ -1866,7 +1922,7 @@ export class ChatScreen {
 		if (status !== 'blocked_by_them') {
 			bar.appendChild(
 				mkBtn(
-					'BLOCK',
+					i18n.t('chat_block'),
 					'bg-red-950/40 hover:bg-red-900/40 border-red-900 text-red-600 hover:text-red-400',
 					async () => {
 						if (!confirm('Block this user?')) return;

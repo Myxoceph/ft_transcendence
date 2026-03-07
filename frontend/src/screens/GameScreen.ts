@@ -104,15 +104,12 @@ export class GameScreen {
 
 	unmount(): void {
 		this.hideStartOverlay();
-		// Notify opponent we left (if game ended and they're still on victory screen)
-		// Skip for online tournaments — the server handles match results already
 		const isOnlineTournament = !!state.get('onlineTournament');
 		if (this.gameHasEnded && this.onlineOpponentId !== null && !isOnlineTournament) {
 			ChatService.sendPongLeave(this.onlineOpponentId);
 		}
 		this.detachListeners();
 		this.scoreboard?.destroy();
-		// Dispose engine + close game WS before removing canvas
 		window.dispatchEvent(new CustomEvent('pong:stop'));
 		this.canvas = null;
 		this.element.remove();
@@ -217,7 +214,6 @@ export class GameScreen {
 			const { winner } = (e as CustomEvent<{ winner: string }>).detail;
 			this.gameHasEnded = true;
 			this.matchmakingOverlay?.remove();
-			// Reconnect chat WS so pong_leave signals can be exchanged on the victory screen
 			ChatService.connect();
 			this.showVictoryScreen(winner);
 		};
@@ -271,9 +267,7 @@ export class GameScreen {
 							window.removeEventListener('keydown', this.spaceStartHandler);
 							this.spaceStartHandler = null;
 						}
-						// Tell the server this player is ready
 						window.dispatchEvent(new CustomEvent('pong:online:playerReady'));
-						// Update overlay to waiting state
 						if (this.matchmakingOverlay) {
 							this.matchmakingOverlay.innerHTML = '';
 							const spinner = document.createElement('div');
@@ -293,9 +287,8 @@ export class GameScreen {
 		window.addEventListener('pong:online:matchFound', this.onlineMatchFoundHandler);
 
 		this.onlineOpponentLeftHandler = () => {
-			// If the game already ended normally, ignore late disconnect/leave signals
 			if (this.gameHasEnded) return;
-			this.onlineOpponentId = null; // already left, no need to notify them
+			this.onlineOpponentId = null;
 			this.showOnlineDisconnectOverlay('OPPONENT DISCONNECTED');
 		};
 		window.addEventListener('pong:online:opponentLeft', this.onlineOpponentLeftHandler);
@@ -411,7 +404,6 @@ export class GameScreen {
 		const container = this.element.querySelector('#game-container');
 		if (container) container.appendChild(this.victoryOverlay);
 
-		// Clear tournament match context — the result has been recorded server-side via GameRoom callback
 		if (tournamentMatch) {
 			state.set('tournamentMatch', null);
 		}
@@ -497,7 +489,6 @@ export class GameScreen {
 		overlay.appendChild(winnerText);
 
 		if (isTournamentOnline) {
-			// Online tournament: no rematch, just return to bracket
 			const backBtn = new Button({
 				text: 'BACK TO TOURNAMENT →',
 				onClick: () => {
@@ -680,7 +671,6 @@ export class GameScreen {
 		msg.textContent = message;
 		overlay.appendChild(msg);
 
-		// If in an online tournament, offer returning to the bracket
 		const isOnlineTournament = !!state.get('onlineTournament');
 		if (isOnlineTournament) {
 			const tourBtn = new Button({

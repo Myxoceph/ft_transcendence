@@ -1,5 +1,3 @@
-// Use the same origin the page was served from — works for both local dev
-// (where Fastify runs on whatever port) and production (port 443 via Docker).
 export const BASE_URL = window.location.origin;
 export const WS_BASE = `wss://${window.location.host}`;
 const TOKEN_KEY = 'pong_auth_token';
