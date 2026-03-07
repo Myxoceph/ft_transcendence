@@ -37,7 +37,7 @@ export class InputSystem extends System
 
 				input.setAxis('vertical'	, verticalAxis	);
 
-				if (velocity) velocity.linear.z = verticalAxis		* 5;
+				if (velocity) velocity.linear.z = verticalAxis		* 12;
 			}
 
 			if (input.mapping.horizontal)
