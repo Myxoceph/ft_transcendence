@@ -255,15 +255,44 @@ function initGame(
 
 	collisionSystem.registerCollisionCallback(ballEntity.id, (event: CollisionEvent) => {
 		const ballVel = ballEntity.getComponent<VelocityComponent>('Velocity');
-		if (!ballVel) return;
+		const ballTransform = ballEntity.getComponent<TransformComponent>('Transform');
+		if (!ballVel || !ballTransform) return;
 
 		const isBallA = event.entityA.id === ballEntity.id;
 		const dot = Vector3.Dot(ballVel.linear, event.normal);
 		if (isBallA ? dot <= 0 : dot >= 0) return;
 
-		const reflected = CollisionDetection.reflect(ballVel.linear, event.normal);
-		ballVel.linear.copyFrom(reflected);
+		const other = isBallA ? event.entityB : event.entityA;
 		const speed = ballVel.linear.length();
+
+		if (other.name === 'Player1Paddle' || other.name === 'Player2Paddle') {
+			// Classic Pong angle: center → straight, edge → ±60°
+			const paddleTransform = other.getComponent<TransformComponent>('Transform');
+			const isLeft = other.name === 'Player1Paddle';
+			const paddleHalfDepth = 1.5;
+			const paddleZ = paddleTransform?.position.z ?? 0;
+			const hitOffset = Math.max(-1, Math.min(1,
+				(ballTransform.position.z - paddleZ) / paddleHalfDepth
+			));
+			const maxAngle = Math.PI / 3; // 60°
+			const angle = hitOffset * maxAngle;
+			const xDir = isLeft ? 1 : -1;
+
+			ballVel.linear.x = Math.cos(angle) * speed * xDir;
+			ballVel.linear.y = 0;
+			ballVel.linear.z = Math.sin(angle) * speed;
+
+			// Push ball clear of the paddle face
+			ballTransform.position.x = isLeft
+				? -ARENA_WIDTH / 2 + 1 + 0.25 + 0.4
+				: +ARENA_WIDTH / 2 - 1 - 0.25 - 0.4;
+		} else {
+			// Wall: plain reflection
+			const reflected = CollisionDetection.reflect(ballVel.linear, event.normal);
+			ballVel.linear.copyFrom(reflected);
+		}
+
+		// 5% speed boost per hit
 		ballVel.linear.normalize().scaleInPlace(speed * 1.05);
 	});
 
@@ -289,26 +318,35 @@ function initGame(
 			return;
 		}
 
-		world.update(deltaTime);
+		// Sub-step: prevent tunneling at high ball speeds
+		const ballVelComp = ballEntity.getComponent<VelocityComponent>('Velocity');
+		const ballSpeed = ballVelComp ? ballVelComp.linear.length() : 0;
+		const steps = Math.max(1, Math.ceil((ballSpeed * deltaTime) / 0.2));
+		const dt = deltaTime / steps;
 
-		for (const entity of [paddle1Entity, paddle2Entity]) {
-			const t = entity.getComponent<TransformComponent>('Transform');
-			if (t) {
-				const half = ARENA_HEIGHT / 2 - 0.25 - 1.5; // 4.25
-				if (t.position.z < -half) t.position.z = -half;
-				if (t.position.z > +half) t.position.z = +half;
+		for (let i = 0; i < steps; i++) {
+			world.update(dt);
+
+			for (const entity of [paddle1Entity, paddle2Entity]) {
+				const t = entity.getComponent<TransformComponent>('Transform');
+				if (t) {
+					const half = ARENA_HEIGHT / 2 - 0.25 - 1.5;
+					if (t.position.z < -half) t.position.z = -half;
+					if (t.position.z > +half) t.position.z = +half;
+				}
 			}
-		}
 
-		// Top gol kontrolü
-		const bt = ballEntity.getComponent<TransformComponent>('Transform');
-		if (bt) {
-			if (bt.position.x < -ARENA_WIDTH / 2) {
-				gameManager.addScore('player2');
-				resetBall();
-			} else if (bt.position.x > +ARENA_WIDTH / 2) {
-				gameManager.addScore('player1');
-				resetBall();
+			const bt = ballEntity.getComponent<TransformComponent>('Transform');
+			if (bt) {
+				if (bt.position.x < -ARENA_WIDTH / 2) {
+					gameManager.addScore('player2');
+					resetBall();
+					break;
+				} else if (bt.position.x > +ARENA_WIDTH / 2) {
+					gameManager.addScore('player1');
+					resetBall();
+					break;
+				}
 			}
 		}
 	});
