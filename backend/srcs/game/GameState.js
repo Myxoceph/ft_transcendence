@@ -1,5 +1,6 @@
 import { Physics } from './Physics.js';
 
+
 export class GameState {
 	constructor() {
 		this.ARENA_W = 20;
@@ -8,7 +9,7 @@ export class GameState {
 		this.PADDLE_W = 0.5;
 		this.PADDLE_H = 1;
 		this.PADDLE_DEPTH = 3;
-		this.PADDLE_SPEED = 8;
+		this.PADDLE_SPEED = 12;
 
 		this.BALL_RADIUS = 0.4;
 		this.BALL_SPEED = 10;
@@ -26,10 +27,20 @@ export class GameState {
 	update(deltaTime, playerInput) {
 		if (this.isGameOver) return;
 
-		this._updatePaddles(deltaTime, playerInput);
-		this._updateBall(deltaTime);
-		this._checkCollisions();
-		this._checkScore();
+		// Sub-step so the ball never moves more than BALL_RADIUS*0.5 per step,
+		// preventing high-speed tunneling through paddles.
+		const maxStep = this.BALL_RADIUS * 0.5;
+		const speed = Math.hypot(this.ballVelocity.x, this.ballVelocity.z);
+		const steps = Math.max(1, Math.ceil((speed * deltaTime) / maxStep));
+		const dt = deltaTime / steps;
+
+		for (let i = 0; i < steps; i++) {
+			this._updatePaddles(dt, playerInput);
+			this._updateBall(dt);
+			this._checkCollisions();
+			this._checkScore();
+			if (this.isGameOver) return;
+		}
 	}
 
 	_updatePaddles(deltaTime, playerInput) {
@@ -63,15 +74,34 @@ export class GameState {
 		const dot = this.ballVelocity.x * normal.x + this.ballVelocity.z * normal.z;
 		if (dot <= 0) return;
 
-		this.ballVelocity = Physics.reflect(this.ballVelocity, normal);
+		const speed = Math.hypot(this.ballVelocity.x, this.ballVelocity.y, this.ballVelocity.z);
 
 		if (Math.abs(normal.x) >= Math.abs(normal.z)) {
-			if (isLeft) {
-				this.ballPosition.x = paddleAABB.max.x + this.BALL_RADIUS;
-			} else {
-				this.ballPosition.x = paddleAABB.min.x - this.BALL_RADIUS;
-			}
+			// ── Front-face hit: classic Pong angle system ──────────────────────────
+			// Normalize hit position on paddle: -1 (top edge) .. 0 (center) .. +1 (bottom edge)
+			const paddleCenterZ  = (paddleAABB.min.z + paddleAABB.max.z) * 0.5;
+			const paddleHalfDepth = (paddleAABB.max.z - paddleAABB.min.z) * 0.5;
+			const hitOffset = Math.max(-1, Math.min(1,
+				(this.ballPosition.z - paddleCenterZ) / paddleHalfDepth
+			));
+
+			// Map offset to angle: center → 0°, edge → ±60°
+			const maxAngle = Math.PI / 3; // 60°
+			const angle    = hitOffset * maxAngle;
+			const xDir     = isLeft ? 1 : -1;
+
+			this.ballVelocity.x = Math.cos(angle) * speed * xDir;
+			this.ballVelocity.y = 0;
+			this.ballVelocity.z = Math.sin(angle) * speed;
+
+			// Push ball out of paddle
+			this.ballPosition.x = isLeft
+				? paddleAABB.max.x + this.BALL_RADIUS
+				: paddleAABB.min.x - this.BALL_RADIUS;
 		} else {
+			// ── Side/edge hit: plain reflection ────────────────────────────────────
+			this.ballVelocity = Physics.reflect(this.ballVelocity, normal);
+
 			if (normal.z > 0) {
 				this.ballPosition.z = paddleAABB.max.z + this.BALL_RADIUS;
 			} else {
@@ -79,7 +109,7 @@ export class GameState {
 			}
 		}
 
-		const speed = Math.hypot(this.ballVelocity.x, this.ballVelocity.y, this.ballVelocity.z);
+		// 5% speed boost per hit
 		const n = Physics.normalize(this.ballVelocity);
 		this.ballVelocity = Physics.scale(n, speed * 1.05);
 	}
