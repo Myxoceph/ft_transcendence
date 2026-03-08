@@ -1,320 +1,523 @@
-/**
- * frontend-bridge.ts
- *
- * Babylon.js oyun motorunu frontend UI'ına bağlayan köprü.
- * Bu dosya GameEngine'i doğrudan başlatmaz; pong:start eventi gelince başlatır.
- *
- * UI → Oyun  : pong:start, pong:pause, pong:resume, pong:stop
- * Oyun → UI  : pong:score, pong:gameOver
- */
+import { Color3, Vector3, Mesh, MeshBuilder, Scene, StandardMaterial } from '@babylonjs/core';
 
-import { Color3, MeshBuilder, StandardMaterial, Vector3 } from '@babylonjs/core';
+import { CollisionComponent, CollisionLayer	} from './engine/ecs/components/CollisionComponent.js'	;
+import { TransformComponent					} from './engine/ecs/components/TransformComponent.js'	;
+import { VelocityComponent					} from './engine/ecs/components/VelocityComponent.js'	;
+import { InputComponent						} from './engine/ecs/components/InputComponent.js'		;
+import { MeshComponent						} from './engine/ecs/components/MeshComponent.js'		;
 
-import { CollisionComponent, CollisionLayer } from './engine/ecs/components/CollisionComponent.js';
-import { TransformComponent } from './engine/ecs/components/TransformComponent.js';
-import { VelocityComponent } from './engine/ecs/components/VelocityComponent.js';
-import { InputComponent } from './engine/ecs/components/InputComponent.js';
-import { MeshComponent } from './engine/ecs/components/MeshComponent.js';
+import { CollisionSystem, CollisionEvent	} from './engine/ecs/systems/CollisionSystem.js';
+import { MovementSystem						} from './engine/ecs/systems/MovementSystem.js'	;
+import { RenderSystem						} from './engine/ecs/systems/RenderSystem.js'	;
+import { InputSystem						} from './engine/ecs/systems/InputSystem.js'	;
 
-import { CollisionSystem, CollisionEvent } from './engine/ecs/systems/CollisionSystem.js';
-import { MovementSystem } from './engine/ecs/systems/MovementSystem.js';
-import { RenderSystem } from './engine/ecs/systems/RenderSystem.js';
-import { InputSystem } from './engine/ecs/systems/InputSystem.js';
+import { GameManager						} from './engine/game/GameManager.js'		;
+import { GameStateManager					} from './engine/game/GameStateManager.js'	;
+
+import { GameEngine							} from './engine/core/GameEngine.js'	;
+import { SceneManager						} from './engine/render/SceneManager.js';
+import { CollisionDetection					} from './engine/physics/CollisionDetection.js';
 
 import { World } from './engine/ecs/core/World.js';
 
-import { GameStateManager } from './engine/game/GameStateManager.js';
-import { GameManager } from './engine/game/GameManager.js';
+import { isMobile, TouchControls	} from './engine/ui/TouchControls.js'	;
 
-import { GameEngine } from './engine/core/GameEngine.js';
-import { SceneManager } from './engine/render/SceneManager.js';
-import { CollisionDetection } from './engine/physics/CollisionDetection.js';
-import { isMobile, TouchControls } from './engine/ui/TouchControls.js';
-import type { TouchRowConfig } from './engine/ui/TouchControls.js';
+// ─── Game Const ──────────────────────────────────────────────────────────────
 
-// ─── Oyun sabitleri ────────────────────────────────────────────────────────────
+const CANVAS_ID			= 'gameCanvas';
 
-const ARENA_WIDTH = 20;
-const ARENA_HEIGHT = 12;
+const ARENA_W			= 20;
+const ARENA_H			= 12;
 
-// ─── Bridge state ──────────────────────────────────────────────────────────────
+const MESH_Y = 0.5;
 
-let engineInstance: GameEngine | null = null;
+const WALL_H			= 1.0;
+const WALL_D			= 0.5;
+const WALL_HALF_D		= WALL_D / 2;
+
+const PADDLE_W 			= 0.5;
+const PADDLE_H 			= 1;
+const PADDLE_D 			= 3;
+
+const PADDLE_HALF_W		= PADDLE_W / 2;
+const PADDLE_HALF_D		= PADDLE_D / 2;
+
+const PADDLE_X_OFFSET	= 1;
+
+const BALL_DIAMTR		= 0.8;
+const BALL_RADIUS		= BALL_DIAMTR / 2;
+
+const DEF_MAX_SCORE		= 5;
+
+const DEF_BALL_SPEED	= 7;
+const DEF_PADD_SPEED	= 8;
+
+const BALL_SPEED_BOOST	= 1.05;
+const MAX_PADDLE_ANGLE	= Math.PI / 3; // 60°
+
+const SUBSTEP_THRESHOLD = 0.2;
+
+const TARGET_FPS		= 60;
+const INPUT_TICK_MS		= 1000 / TARGET_FPS;
+
+const EV =
+{
+	STOP			: 'pong:stop'		,
+	START			: 'pong:start'		,
+	PAUSE			: 'pong:pause'		,
+	SCORE			: 'pong:score'		,
+	RESUME			: 'pong:resume'		,
+	GAME_OVER		: 'pong:gameOver'	,
+
+	OL_ERROR		: 'pong:online:error'		,
+	OL_WAITING		: 'pong:online:waiting'		,
+	OL_BOTH_READY	: 'pong:online:bothReady'	,
+	OL_MATCH_FOUND	: 'pong:online:matchFound'	,
+	OL_PLAYER_READY	: 'pong:online:playerReady'	,
+	OL_OPPONENT_LEFT: 'pong:online:opponentLeft',
+} as const;
+
+const NAME =
+{
+	PLAYER1_PADDLE	: 'Player1Paddle',
+	PLAYER2_PADDLE	: 'Player2Paddle',
+
+	BALL			: 'Ball',
+
+	TOP_WALL		: 'TopWall',
+	BOT_WALL		: 'BottomWall',
+} as const;
+
+// ─── Bridge state ────────────────────────────────────────────────────────────
+
+let engineInstance			: GameEngine	| null = null;
+
 let isInitialized = false;
-let touchControlsInstance: TouchControls | null = null;
 
-// ─── Yardımcı: UI'ya skor gönder ──────────────────────────────────────────────
+let touchControlsInstance	: TouchControls	| null = null;
 
-function emitScore(player: 1 | 2, score: number): void {
+let onlineWsCleanup: (() => void) | null = null;
+
+// ─── Session Management ──────────────────────────────────────────────────────
+
+function resetSession(): void
+{
+	if (onlineWsCleanup)
+	{
+		onlineWsCleanup();
+		onlineWsCleanup = null;
+	}
+
+	touchControlsInstance?.dispose();
+	touchControlsInstance = null;
+
+	engineInstance?.dispose();
+	engineInstance = null;
+
+	isInitialized = false;
+
+	const gm = GameManager.getInstance();
+
+	gm.clearCallbacks	();
+	gm.reset			();
+}
+
+// ─── Engine Bootstrapping ────────────────────────────────────────────────────
+
+interface BootResult
+{
+	engine			: GameEngine;
+
+	sceneManager	: SceneManager;
+	scene			: Scene;
+
+	mobile			: boolean;
+	canvas			: HTMLCanvasElement;
+}
+
+function bootEngine(mobileAlpha = Math.PI): BootResult | null
+{
+	const canvas = document.getElementById(CANVAS_ID) as HTMLCanvasElement | null;
+	if  (!canvas)
+	{
+		console.error('[PongBridge] #GameCanvas not found!');
+		return null;
+	}
+
+	const engine		= new GameEngine	({ canvasId: CANVAS_ID, antialias: true, targetFPS: TARGET_FPS });
+
+	engineInstance		= engine;
+
+	const sceneManager	= new SceneManager	(engine);
+	sceneManager.setupDefaultLighting		();
+
+	const mobile = isMobile();
+
+	if (mobile)
+		sceneManager.setupMobileTopDownCamera	(Vector3.Zero(), mobileAlpha);
+	else
+		sceneManager.setupDefaultCamera			();
+
+	return { engine, sceneManager, scene: sceneManager.getScene(), mobile, canvas };
+}
+
+// ─── Send score to UI ────────────────────────────────────────────────────────
+
+function emitScore		(player: 1 | 2, score: number): void
+{
 	window.dispatchEvent(
-		new CustomEvent('pong:score', {
+		new CustomEvent(EV.SCORE,
+		{
 			detail: { player, score },
 		})
 	);
 }
 
-function emitGameOver(winner: string): void {
+function emitGameOver	(winner: string): void
+{
 	window.dispatchEvent(
-		new CustomEvent('pong:gameOver', {
+		new CustomEvent(EV.GAME_OVER,
+		{
 			detail: { winner },
 		})
 	);
 }
 
-// ─── Yardımcı: event.key → event.code dönüşümü ───────────────────────────────
-// InputManager event.code kullanır (KeyW, KeyS, ArrowUp, ...)
-// SettingsScreen event.key saklar ('w', 's', 'ArrowUp', ...)
+// ─── event.key → event.code conversion ───────────────────────────────────────
 
-function toEventCode(key: string): string {
-	if (key.length === 1 && /[a-zA-Z]/.test(key)) {
-		return `Key${key.toUpperCase()}`; // 'w' → 'KeyW'
+function toEventCode(key: string): string
+{
+	if (key.length === 1 && /[a-zA-Z]/.test(key))
+	{
+		return `Key${key.toUpperCase()}`;
 	}
-	if (key === ' ') return 'Space';
-	if (/^\d$/.test(key)) return `Digit${key}`; // '1' → 'Digit1'
-	return key; // ArrowUp, ArrowDown, vb. zaten doğru format
+	if (key === ' '		) return 'Space'		;
+	if (/^\d$/.test(key)) return `Digit${key}`	;
+
+	return key;
 }
 
-// ─── Oyunu başlat ─────────────────────────────────────────────────────────────
+// ─── Const Meshes ────────────────────────────────────────────────────────────
+
+interface ArenaMeshes
+{
+	topWall: Mesh;
+	botWall: Mesh;
+
+	paddle1: Mesh;
+	paddle2: Mesh;
+
+	ball: Mesh;
+}
+
+function buildArena(scene: Scene): ArenaMeshes
+{
+	const ground = MeshBuilder.CreateGround(
+		'ground',
+		{ width: ARENA_W, height: ARENA_H },
+		scene
+	);
+
+	const groundMat				= new StandardMaterial	('groundMat', scene);
+	groundMat	.diffuseColor	= new Color3			(0.05, 0.02, 0.1);
+	ground		.material		= groundMat;
+
+	const wallMat				= new StandardMaterial	('wallMat', scene);
+	wallMat.diffuseColor		= new Color3			(0.4, 0.20, 0.6);
+	wallMat.emissiveColor		= new Color3			(0.1, 0.05, 0.2);
+
+	const topWall = MeshBuilder.CreateBox(
+		NAME.TOP_WALL,
+		{ width: ARENA_W, height: WALL_H, depth: WALL_D },
+		scene
+	);
+	topWall.material = wallMat;
+	topWall.position.set(0, MESH_Y, -ARENA_H / 2);
+
+	const botWall = MeshBuilder.CreateBox(
+		NAME.BOT_WALL,
+		{ width: ARENA_W, height: WALL_H, depth: WALL_D },
+		scene
+	);
+	botWall.material = wallMat;
+	botWall.position.set(0, MESH_Y, +ARENA_H / 2);
+
+	const paddle1		= MeshBuilder.CreateBox(
+		'paddle1',
+		{ width: PADDLE_W, height: PADDLE_H, depth: PADDLE_D },
+		scene
+	);
+	const p1Mat			= new StandardMaterial('paddle1Mat', scene);
+
+	p1Mat.diffuseColor	= new Color3(0.20, 0.6, 1.0);
+	p1Mat.emissiveColor	= new Color3(0.05, 0.2, 0.5);
+
+	paddle1.material	= p1Mat;
+
+	paddle1.position.set(-ARENA_W / 2 + PADDLE_X_OFFSET, MESH_Y, 0);
+
+	const paddle2		= MeshBuilder.CreateBox(
+		'paddle2',
+		{ width: PADDLE_W, height: PADDLE_H, depth: PADDLE_D },
+		scene
+	);
+	const p2Mat			= new StandardMaterial('paddle2Mat', scene);
+
+	p2Mat.diffuseColor	= new Color3(1.0, 0.30, 0.30);
+	p2Mat.emissiveColor	= new Color3(0.5, 0.05, 0.05);
+
+	paddle2.material	= p2Mat;
+
+	paddle2.position.set(+ARENA_W / 2 - PADDLE_X_OFFSET, MESH_Y, 0);
+
+	const ball				= MeshBuilder.CreateSphere	('ball', { diameter: BALL_DIAMTR }, scene);
+	const ballMat			= new StandardMaterial		('ballMat', scene);
+
+	ballMat.diffuseColor	= new Color3(1.0, 0.9, 0.20);
+	ballMat.emissiveColor	= new Color3(0.8, 0.7, 0.05);
+
+	ball.material			= ballMat;
+
+	ball.position.set(0, MESH_Y, 0);
+
+	return { topWall, botWall, paddle1, paddle2, ball };
+}
+
+// ─── ECS Paddle Entity Helper ────────────────────────────────────────────────
+
+function createPaddleEntity(
+	world	: World	,
+
+	name	: string,
+
+	mesh	: Mesh	,
+
+	x		: number,
+
+	upKey	: string,
+	dwKey	: string
+)
+{
+	const entity = world.createEntity(name);
+
+	entity.addComponent(new TransformComponent	(new Vector3(x, MESH_Y, 0)));
+	entity.addComponent(new VelocityComponent	()		);
+	entity.addComponent(new MeshComponent		(mesh)	);
+
+	entity.addComponent(new InputComponent		({ vertical: { negative: dwKey, positive: upKey } }));
+
+	entity.addComponent(
+		new CollisionComponent
+		(
+			new Vector3(PADDLE_W, PADDLE_H, PADDLE_D),
+
+			CollisionLayer.Player	,
+			CollisionLayer.Ball		,
+
+			false,
+			true
+		)
+	);
+
+	return entity;
+}
+
+// ─── Game Start ──────────────────────────────────────────────────────────────
 
 function initGame(
 	player1Name: string,
 	player2Name: string,
 	settings?: Record<string, unknown>
-): void {
-	if (isInitialized) {
-		// Önceki instance'ı tam temizle
-		touchControlsInstance?.dispose();
-		touchControlsInstance = null;
-		engineInstance?.dispose();
-		engineInstance = null;
-		isInitialized = false;
-	}
+): void
+{
+	resetSession();
 
-	// Singleton'ları sıfırla, eski callback'leri temizle
-	{
-		const gm = GameManager.getInstance();
-		gm.clearCallbacks();
-		gm.reset();
-	}
+	const boot = bootEngine();
+	if  (!boot) return ;
 
-	const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement | null;
-	if (!canvas) {
-		console.error('[PongBridge] #gameCanvas bulunamadı! GameScreen henüz mount edilmedi.');
-		return;
-	}
+	const { engine, scene, mobile, canvas } = boot;
 
-	// ── Motor ────────────────────────────────────────────────────
-	const engine = new GameEngine({
-		canvasId: 'gameCanvas',
-		antialias: true,
-		targetFPS: 60,
-	});
-	engineInstance = engine;
-
-	const sceneManager = new SceneManager(engine);
-	sceneManager.setupDefaultLighting();
-
-	const mobile = isMobile();
-	if (mobile) {
-		sceneManager.setupMobileTopDownCamera(Vector3.Zero());
-	} else {
-		sceneManager.setupDefaultCamera();
-	}
-
-	const scene = sceneManager.getScene();
-
-	// ── Yöneticiler ──────────────────────────────────────────────
 	const gameManager = GameManager.getInstance();
-	GameStateManager.getInstance(); // motoru aktif tut
 
-	gameManager.initialize({
-		maxScore: 5,
-		ballSpeed: 7,
-		paddleSpeed: (settings?.paddleSpeed as number) ?? 8,
+	GameStateManager.getInstance();
+
+	gameManager.initialize
+	({
+		maxScore	: DEF_MAX_SCORE	,
+
+		ballSpeed	: DEF_BALL_SPEED,
+		paddSpeed	: (settings?.paddleSpeed as number) ?? DEF_PADD_SPEED,
 	});
 
-	// ── Skor callback'i — UI'ya ilet ────────────────────────────
-	gameManager.onScoreChange((scores) => {
+	gameManager.onScoreChange((scores) =>
+	{
 		emitScore(1, scores.player1);
 		emitScore(2, scores.player2);
 	});
 
-	// ── Oyun bitti callback'i ─────────────────────────────────────
-	gameManager.onGameOver((winner) => {
+	gameManager.onGameOver((winner) =>
+		{
 		const winnerName = winner === 'player1' ? player1Name : player2Name;
 		emitGameOver(winnerName);
 	});
 
-	// ── ECS ───────────────────────────────────────────────────────
 	const world = new World();
-	world.addSystem(new InputSystem());
-	world.addSystem(new RenderSystem());
-	world.addSystem(new MovementSystem());
-	world.addSystem(new CollisionSystem());
 
-	const collisionSystem = world.getSystem('CollisionSystem') as CollisionSystem;
-	const config = gameManager.getConfig();
-	const BALL_SPEED = config.ballSpeed;
+	world.addSystem(new InputSystem		());
+	world.addSystem(new RenderSystem	());
+	world.addSystem(new MovementSystem	());
+	world.addSystem(new CollisionSystem	());
 
-	// ── Zemin ─────────────────────────────────────────────────────
-	const ground = MeshBuilder.CreateGround(
-		'ground',
-		{ width: ARENA_WIDTH, height: ARENA_HEIGHT },
-		scene
-	);
-	const groundMat = new StandardMaterial('groundMat', scene);
-	groundMat.diffuseColor = new Color3(0.05, 0.02, 0.1);
-	ground.material = groundMat;
+	const collisionSystem	= world			.getSystem('CollisionSystem') as CollisionSystem;
+	const config			= gameManager	.getConfig();
 
-	// ── Duvarlar ──────────────────────────────────────────────────
-	const wallMat = new StandardMaterial('wallMat', scene);
-	wallMat.diffuseColor = new Color3(0.4, 0.2, 0.6);
-	wallMat.emissiveColor = new Color3(0.1, 0.05, 0.2);
+	const BALL_SPEED		= config.ballSpeed;
 
-	function makeWall(name: string, z: number) {
-		const mesh = MeshBuilder.CreateBox(name, { width: ARENA_WIDTH, height: 1, depth: 0.5 }, scene);
-		mesh.material = wallMat;
-		const entity = world.createEntity(name);
-		entity.addComponent(new TransformComponent(new Vector3(0, 0.5, z)));
-		entity.addComponent(new MeshComponent(mesh));
+	const
+	{
+		topWall	: topWall,
+		botWall	: botWall,
+
+		paddle1	: paddle1Mesh,
+		paddle2	: paddle2Mesh,
+
+		ball	: ballMesh,
+
+	} = buildArena(scene);
+
+	function makeWall(mesh: Mesh, z: number)
+	{
+		const entity = world.createEntity(mesh.name);
+
+		entity.addComponent(new TransformComponent	(new Vector3(0, MESH_Y, z)));
+		entity.addComponent(new MeshComponent		(mesh));
+
 		entity.addComponent(
 			new CollisionComponent(
-				new Vector3(ARENA_WIDTH, 1, 0.5),
+				new Vector3(ARENA_W, WALL_H, WALL_D),
 				CollisionLayer.Wall,
 				CollisionLayer.Ball,
 				false,
 				true
 			)
 		);
+
 		entity.addComponent(new VelocityComponent());
+
 		return entity;
 	}
-	makeWall('TopWall', -ARENA_HEIGHT / 2);
-	makeWall('BottomWall', +ARENA_HEIGHT / 2);
 
-	// ── Paddle 1 (W/S) ───────────────────────────────────────────
-	const p1Key = toEventCode((settings?.player1Up as string) ?? 'w');
-	const p1KeyDown = toEventCode((settings?.player1Down as string) ?? 's');
+	makeWall(topWall, -ARENA_H / 2);
+	makeWall(botWall, +ARENA_H / 2);
 
-	const paddle1Mesh = MeshBuilder.CreateBox('paddle1', { width: 0.5, height: 1, depth: 3 }, scene);
-	const paddle1Mat = new StandardMaterial('paddle1Mat', scene);
-	paddle1Mat.diffuseColor = new Color3(0.2, 0.6, 1);
-	paddle1Mat.emissiveColor = new Color3(0.05, 0.2, 0.5);
-	paddle1Mesh.material = paddle1Mat;
+	const p1Key		= toEventCode((settings?.player1Up		as string) ?? 'w');
+	const p1KeyDown	= toEventCode((settings?.player1Down	as string) ?? 's');
 
-	const paddle1Entity = world.createEntity('Player1Paddle');
-	paddle1Entity.addComponent(new TransformComponent(new Vector3(-ARENA_WIDTH / 2 + 1, 0.5, 0)));
-	paddle1Entity.addComponent(new VelocityComponent());
-	paddle1Entity.addComponent(new MeshComponent(paddle1Mesh));
-	paddle1Entity.addComponent(
-		new InputComponent({ vertical: { negative: p1KeyDown, positive: p1Key } })
-	);
-	paddle1Entity.addComponent(
-		new CollisionComponent(
-			new Vector3(0.5, 1, 3),
-			CollisionLayer.Player,
-			CollisionLayer.Ball,
-			false,
-			true
-		)
+	const p2Key		= toEventCode((settings?.player2Up		as string) ?? 'ArrowUp'		);
+	const p2KeyDown	= toEventCode((settings?.player2Down	as string) ?? 'ArrowDown'	);
+
+	const paddle1Entity = createPaddleEntity(
+		world,
+
+		NAME.PLAYER1_PADDLE,
+
+		paddle1Mesh,
+
+		-ARENA_W / 2 + PADDLE_X_OFFSET,
+
+		p1Key,
+		p1KeyDown
 	);
 
-	// ── Paddle 2 (↑/↓) ───────────────────────────────────────────
-	const p2Key = (settings?.player2Up as string) ?? 'ArrowUp';
-	const p2KeyDown = (settings?.player2Down as string) ?? 'ArrowDown';
+	const paddle2Entity = createPaddleEntity(
+		world,
 
-	const paddle2Mesh = MeshBuilder.CreateBox('paddle2', { width: 0.5, height: 1, depth: 3 }, scene);
-	const paddle2Mat = new StandardMaterial('paddle2Mat', scene);
-	paddle2Mat.diffuseColor = new Color3(1, 0.3, 0.3);
-	paddle2Mat.emissiveColor = new Color3(0.5, 0.05, 0.05);
-	paddle2Mesh.material = paddle2Mat;
+		NAME.PLAYER2_PADDLE,
 
-	const paddle2Entity = world.createEntity('Player2Paddle');
-	paddle2Entity.addComponent(new TransformComponent(new Vector3(+ARENA_WIDTH / 2 - 1, 0.5, 0)));
-	paddle2Entity.addComponent(new VelocityComponent());
-	paddle2Entity.addComponent(new MeshComponent(paddle2Mesh));
-	paddle2Entity.addComponent(
-		new InputComponent({ vertical: { negative: p2KeyDown, positive: p2Key } })
-	);
-	paddle2Entity.addComponent(
-		new CollisionComponent(
-			new Vector3(0.5, 1, 3),
-			CollisionLayer.Player,
-			CollisionLayer.Ball,
-			false,
-			true
-		)
+		paddle2Mesh,
+
+		+ARENA_W / 2 - PADDLE_X_OFFSET,
+
+		p2Key,
+		p2KeyDown
 	);
 
-	// ── Top ───────────────────────────────────────────────────────
-	const ballMesh = MeshBuilder.CreateSphere('ball', { diameter: 0.8 }, scene);
-	const ballMat = new StandardMaterial('ballMat', scene);
-	ballMat.diffuseColor = new Color3(1, 0.9, 0.2);
-	ballMat.emissiveColor = new Color3(0.8, 0.7, 0.05);
-	ballMesh.material = ballMat;
+	const ballEntity = world.createEntity(NAME.BALL);
 
-	const ballEntity = world.createEntity('Ball');
-	ballEntity.addComponent(new TransformComponent(new Vector3(0, 0.5, 0)));
-	ballEntity.addComponent(new MeshComponent(ballMesh));
-	ballEntity.addComponent(new VelocityComponent(new Vector3(BALL_SPEED, 0, BALL_SPEED * 0.5)));
-	ballEntity.addComponent(
-		new CollisionComponent(
-			new Vector3(0.8, 0.8, 0.8),
+	ballEntity.addComponent(new TransformComponent	(new Vector3(0, MESH_Y, 0)));
+	ballEntity.addComponent(new MeshComponent		(ballMesh));
+
+	ballEntity.addComponent(new VelocityComponent	(new Vector3(BALL_SPEED, 0, BALL_SPEED * 0.5)));
+
+	ballEntity.addComponent
+	(
+		new CollisionComponent
+		(
+			new Vector3(BALL_DIAMTR, BALL_DIAMTR, BALL_DIAMTR),
+
 			CollisionLayer.Ball,
 			CollisionLayer.Player | CollisionLayer.Wall
 		)
 	);
 
-	collisionSystem.registerCollisionCallback(ballEntity.id, (event: CollisionEvent) => {
-		const ballVel = ballEntity.getComponent<VelocityComponent>('Velocity');
-		const ballTransform = ballEntity.getComponent<TransformComponent>('Transform');
-		if (!ballVel || !ballTransform) return;
+	collisionSystem.registerCollisionCallback(ballEntity.id, (event: CollisionEvent) =>
+	{
+		const ballVelocity	= ballEntity.getComponent<VelocityComponent	>('Velocity' );
+		const ballTransform	= ballEntity.getComponent<TransformComponent>('Transform');
 
-		const isBallA = event.entityA.id === ballEntity.id;
-		const dot = Vector3.Dot(ballVel.linear, event.normal);
-		if (isBallA ? dot <= 0 : dot >= 0) return;
+		if (!ballVelocity || !ballTransform) return;
+
+		const isBallA	= event.entityA.id === ballEntity.id;
+		const dot		= Vector3.Dot(ballVelocity.linear, event.normal);
+
+		if (isBallA ? dot <= 0 : dot >= 0) return ;
 
 		const other = isBallA ? event.entityB : event.entityA;
-		const speed = ballVel.linear.length();
 
-		if (other.name === 'Player1Paddle' || other.name === 'Player2Paddle') {
-			// Classic Pong angle: center → straight, edge → ±60°
+		const speed = ballVelocity.linear.length();
+
+		if (other.name === NAME.PLAYER1_PADDLE || other.name === NAME.PLAYER2_PADDLE)
+		{
 			const paddleTransform = other.getComponent<TransformComponent>('Transform');
-			const isLeft = other.name === 'Player1Paddle';
-			const paddleHalfDepth = 1.5;
-			const paddleZ = paddleTransform?.position.z ?? 0;
-			const hitOffset = Math.max(-1, Math.min(1,
-				(ballTransform.position.z - paddleZ) / paddleHalfDepth
-			));
-			const maxAngle = Math.PI / 3; // 60°
-			const angle = hitOffset * maxAngle;
-			const xDir = isLeft ? 1 : -1;
 
-			ballVel.linear.x = Math.cos(angle) * speed * xDir;
-			ballVel.linear.y = 0;
-			ballVel.linear.z = Math.sin(angle) * speed;
+			const isLeft	= other.name === NAME.PLAYER1_PADDLE;
+			const paddleZ	= paddleTransform?.position.z ?? 0;
 
-			// Push ball clear of the paddle face
+			const hitOffset	= Math.max(
+				-1,
+				Math.min(1, (ballTransform.position.z - paddleZ) / PADDLE_HALF_D)
+			);
+
+			const angle	= hitOffset * MAX_PADDLE_ANGLE;
+			const xDir	= isLeft ? 1 : -1;
+
+			ballVelocity.linear.x = Math.cos(angle) * speed * xDir;
+			ballVelocity.linear.y = 0;
+			ballVelocity.linear.z = Math.sin(angle) * speed;
+
 			ballTransform.position.x = isLeft
-				? -ARENA_WIDTH / 2 + 1 + 0.25 + 0.4
-				: +ARENA_WIDTH / 2 - 1 - 0.25 - 0.4;
-		} else {
-			// Wall: plain reflection
-			const reflected = CollisionDetection.reflect(ballVel.linear, event.normal);
-			ballVel.linear.copyFrom(reflected);
+				? -ARENA_W / 2 + PADDLE_X_OFFSET + PADDLE_HALF_W + BALL_RADIUS
+				: +ARENA_W / 2 - PADDLE_X_OFFSET - PADDLE_HALF_W - BALL_RADIUS;
+		}
+		else
+		{
+			const reflected = CollisionDetection.reflect(ballVelocity.linear, event.normal);
+
+			ballVelocity.linear.copyFrom(reflected);
 		}
 
-		// 5% speed boost per hit
-		ballVel.linear.normalize().scaleInPlace(speed * 1.05);
+		ballVelocity.linear.normalize().scaleInPlace(speed * BALL_SPEED_BOOST);
 	});
 
-	// ── Top sıfırlama ─────────────────────────────────────────────
-	function resetBall(): void {
+	function resetBall(): void
+	{
 		const t = ballEntity.getComponent<TransformComponent>('Transform');
-		const v = ballEntity.getComponent<VelocityComponent>('Velocity');
-		if (t && v) {
-			t.position.set(0, 0.5, 0);
-			v.linear.set(
+		const v = ballEntity.getComponent<VelocityComponent >('Velocity' );
+
+		if (t && v)
+		{
+			t.position	.set(0, MESH_Y, 0);
+			v.linear	.set(
 				BALL_SPEED * (Math.random() > 0.5 ? 1 : -1),
 				0,
 				BALL_SPEED * (Math.random() - 0.5)
@@ -322,430 +525,401 @@ function initGame(
 		}
 	}
 
-	// ── Güncelleme döngüsü ────────────────────────────────────────
-	engine.registerUpdateCallback((deltaTime: number) => {
-		if (!gameManager.isGameActive()) {
-			const rs = world.getSystem('RenderSystem') as RenderSystem;
+	engine.registerUpdateCallback((deltaTime: number) =>
+	{
+		if (!gameManager.isGameActive())
+		{
+			const rs = world.getSystem	('RenderSystem') as RenderSystem;
 			rs?.update(world.getEntities(), deltaTime);
-			return;
+
+			return ;
 		}
 
-		// Sub-step: prevent tunneling at high ball speeds
-		const ballVelComp = ballEntity.getComponent<VelocityComponent>('Velocity');
-		const ballSpeed = ballVelComp ? ballVelComp.linear.length() : 0;
-		const steps = Math.max(1, Math.ceil((ballSpeed * deltaTime) / 0.2));
-		const dt = deltaTime / steps;
+		const ballVelComp	= ballEntity.getComponent<VelocityComponent>('Velocity');
+		const ballSpeed		= ballVelComp ? ballVelComp.linear.length() : 0;
 
-		for (let i = 0; i < steps; i++) {
+		const steps	= Math.max(1, Math.ceil((ballSpeed * deltaTime) / SUBSTEP_THRESHOLD));
+		const dt	= deltaTime / steps;
+
+		for (let i = 0; i < steps; i++)
+		{
 			world.update(dt);
 
-			for (const entity of [paddle1Entity, paddle2Entity]) {
+			for (const entity of [paddle1Entity, paddle2Entity])
+			{
 				const t = entity.getComponent<TransformComponent>('Transform');
-				if (t) {
-					const half = ARENA_HEIGHT / 2 - 0.25 - 1.5;
+
+				if (t)
+				{
+					const half = ARENA_H / 2 - WALL_HALF_D - PADDLE_HALF_D;
+
 					if (t.position.z < -half) t.position.z = -half;
 					if (t.position.z > +half) t.position.z = +half;
 				}
 			}
 
 			const bt = ballEntity.getComponent<TransformComponent>('Transform');
-			if (bt) {
-				if (bt.position.x < -ARENA_WIDTH / 2) {
+
+			if (bt)
+			{
+				if (bt.position.x < -ARENA_W / 2)
+				{
 					gameManager.addScore('player2');
 					resetBall();
-					break;
-				} else if (bt.position.x > +ARENA_WIDTH / 2) {
+					break ;
+				}
+				else if (bt.position.x > +ARENA_W / 2)
+				{
 					gameManager.addScore('player1');
 					resetBall();
-					break;
+					break ;
 				}
 			}
 		}
 	});
 
-	// ── Motor başlat ──────────────────────────────────────────────
-	engine.setScene(scene);
-	engine.start();
+	engine.setScene	(scene);
+	engine.start	();
 
-	// ── Mobil dokunmatik kontroller ───────────────────────────────
-	if (mobile) {
-		const p1UpKey = (settings?.player1Up as string) ?? 'w';
-		const p1DownKey = (settings?.player1Down as string) ?? 's';
-		const p2UpKey = (settings?.player2Up as string) ?? 'ArrowUp';
-		const p2DownKey = (settings?.player2Down as string) ?? 'ArrowDown';
+	if (mobile)
+	{
+		const p1UpKey	= (settings?.player1Up		as string) ?? 'w';
+		const p1DownKey	= (settings?.player1Down	as string) ?? 's';
 
-		// alpha = 0 → ekranda sol = +Z, sağ = -Z
-		// Positive key (+Z) → ekranda sol, Negative key (-Z) → ekranda sağ
-		touchControlsInstance = new TouchControls([
+		const p2UpKey	= (settings?.player2Up		as string) ?? 'ArrowUp'  ;
+		const p2DownKey	= (settings?.player2Down	as string) ?? 'ArrowDown';
+
+		touchControlsInstance = new TouchControls
+		([
 			{
 				position: 'top',
-				config: {
-					leftKey: p2UpKey,
-					leftCode: toEventCode(p2UpKey),
-					rightKey: p2DownKey,
+				config:
+				{
+					leftKey  : p2UpKey,
+					leftCode : toEventCode(p2UpKey),
+
+					rightKey : p2DownKey,
 					rightCode: toEventCode(p2DownKey),
 				},
 			},
 			{
-				position: 'bottom',
-				config: {
-					leftKey: p1UpKey,
-					leftCode: toEventCode(p1UpKey),
-					rightKey: p1DownKey,
+				position: 'bot',
+				config:
+				{
+					leftKey  : p1UpKey,
+					leftCode : toEventCode(p1UpKey),
+
+					rightKey : p1DownKey,
 					rightCode: toEventCode(p1DownKey),
 				},
 			},
 		]);
 		const gameContainer = canvas.parentElement;
+
 		if (gameContainer) touchControlsInstance.mount(gameContainer);
 	}
 
-	// Oyunu başlat
 	gameManager.startGame();
+
 	resetBall();
 
 	isInitialized = true;
+
 	console.log(`[PongBridge] ▶ Oyun başladı: ${player1Name} vs ${player2Name}`);
 }
 
-// ─── Online Multiplayer modu ───────────────────────────────────────────────────
+// ─── Online Mode ─────────────────────────────────────────────────────────────
 
-let onlineWsCleanup: (() => void) | null = null;
+function initOnlineGame(playerName: string, token: string, inviteRoomId?: string): void
+{
+	resetSession();
 
-function initOnlineGame(playerName: string, token: string, inviteRoomId?: string): void {
-	if (isInitialized) {
-		if (onlineWsCleanup) {
-			onlineWsCleanup();
-			onlineWsCleanup = null;
-		}
-		touchControlsInstance?.dispose();
-		touchControlsInstance = null;
-		engineInstance?.dispose();
-		engineInstance = null;
-		isInitialized = false;
-	}
+	const boot = bootEngine(0);
+	if  (!boot) return ;
 
-	const gm = GameManager.getInstance();
-	gm.clearCallbacks();
-	gm.reset();
+	const { engine, sceneManager, scene, mobile: onlineMobile, canvas } = boot;
 
-	const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement | null;
-	if (!canvas) {
-		console.error('[PongBridge] #gameCanvas bulunamadı!');
-		return;
-	}
+	let myPlayerNumber	: 1 | 2 | null = null;
 
-	const engine = new GameEngine({ canvasId: 'gameCanvas', antialias: true, targetFPS: 60 });
-	engineInstance = engine;
+	let opponentName	= 'Opponent';
 
-	const sceneManager = new SceneManager(engine);
-	sceneManager.setupDefaultLighting();
+	let lastState		: { ballX: number; ballZ: number; p1z: number; p2z: number } | null = null;
 
-	const onlineMobile = isMobile();
-	
-	if (onlineMobile) {
-		sceneManager.setupMobileTopDownCamera(Vector3.Zero(), 0);
-	} else {
-		sceneManager.setupDefaultCamera();
-	}
+	const { paddle1: p1Mesh, paddle2: p2Mesh, ball: ballMesh } = buildArena(scene);
 
-	const scene = sceneManager.getScene();
+	const pressedKeys	= new Set<string>();
 
-	// Online state
-	let myPlayerNumber: 1 | 2 | null = null;
-	let opponentName = 'Opponent';
-	let lastState: { ballX: number; ballZ: number; p1z: number; p2z: number } | null = null;
+	const getVerticalInput = (): number =>
+	{
+		const up = pressedKeys.has('w') || pressedKeys.has('W') || pressedKeys.has('ArrowUp'  );
+		const dw = pressedKeys.has('s') || pressedKeys.has('S') || pressedKeys.has('ArrowDown');
 
-	// ── Zemin ──────────────────────────────────────────────────────
-	const ground = MeshBuilder.CreateGround(
-		'ground',
-		{ width: ARENA_WIDTH, height: ARENA_HEIGHT },
-		scene
-	);
-	const groundMat = new StandardMaterial('groundMat', scene);
-	groundMat.diffuseColor = new Color3(0.05, 0.02, 0.1);
-	ground.material = groundMat;
+		if (up && !dw) return +1;
+		if (dw && !up) return -1;
 
-	// ── Duvarlar ───────────────────────────────────────────────────
-	const wallMat = new StandardMaterial('wallMat', scene);
-	wallMat.diffuseColor = new Color3(0.4, 0.2, 0.6);
-	wallMat.emissiveColor = new Color3(0.1, 0.05, 0.2);
-	const makeW = (name: string, z: number) => {
-		const m = MeshBuilder.CreateBox(name, { width: ARENA_WIDTH, height: 1, depth: 0.5 }, scene);
-		m.position = new Vector3(0, 0.5, z);
-		m.material = wallMat;
-	};
-	makeW('TopWall', -ARENA_HEIGHT / 2);
-	makeW('BottomWall', +ARENA_HEIGHT / 2);
-
-	// ── Paddle 1 (mavi) ─────────────────────────────────────────────
-	const p1Mesh = MeshBuilder.CreateBox('ol_paddle1', { width: 0.5, height: 1, depth: 3 }, scene);
-	const p1Mat = new StandardMaterial('ol_paddle1Mat', scene);
-	p1Mat.diffuseColor = new Color3(0.2, 0.6, 1);
-	p1Mat.emissiveColor = new Color3(0.05, 0.2, 0.5);
-	p1Mesh.material = p1Mat;
-	p1Mesh.position = new Vector3(-ARENA_WIDTH / 2 + 1, 0.5, 0);
-
-	// ── Paddle 2 (kırmızı) ──────────────────────────────────────────
-	const p2Mesh = MeshBuilder.CreateBox('ol_paddle2', { width: 0.5, height: 1, depth: 3 }, scene);
-	const p2Mat = new StandardMaterial('ol_paddle2Mat', scene);
-	p2Mat.diffuseColor = new Color3(1, 0.3, 0.3);
-	p2Mat.emissiveColor = new Color3(0.5, 0.05, 0.05);
-	p2Mesh.material = p2Mat;
-	p2Mesh.position = new Vector3(+ARENA_WIDTH / 2 - 1, 0.5, 0);
-
-	// ── Top ─────────────────────────────────────────────────────────
-	const ballMesh = MeshBuilder.CreateSphere('ol_ball', { diameter: 0.8 }, scene);
-	const ballMat = new StandardMaterial('ol_ballMat', scene);
-	ballMat.diffuseColor = new Color3(1, 0.9, 0.2);
-	ballMat.emissiveColor = new Color3(0.8, 0.7, 0.05);
-	ballMesh.material = ballMat;
-	ballMesh.position = new Vector3(0, 0.5, 0);
-
-	// ── Klavye input (W/S veya ↑/↓) ─────────────────────────────────
-	const pressedKeys = new Set<string>();
-	const getVerticalInput = (): number => {
-		const up = pressedKeys.has('w') || pressedKeys.has('W') || pressedKeys.has('ArrowUp');
-		const down = pressedKeys.has('s') || pressedKeys.has('S') || pressedKeys.has('ArrowDown');
-		if (up && !down) return 1;
-		if (down && !up) return -1;
 		return 0;
 	};
-	const onKD = (e: KeyboardEvent) => {
-		pressedKeys.add(e.key);
+	const onKU = (e: KeyboardEvent) =>
+	{
+		pressedKeys.delete	(e.key);
 	};
-	const onKU = (e: KeyboardEvent) => {
-		pressedKeys.delete(e.key);
+	const onKD = (e: KeyboardEvent) =>
+	{
+		pressedKeys.add		(e.key);
 	};
-	window.addEventListener('keydown', onKD);
-	window.addEventListener('keyup', onKU);
 
-	// ── Render döngüsü: sunucudan gelen konumları uygula ────────────
-	engine.registerUpdateCallback((_dt: number) => {
-		if (!lastState) return;
-		ballMesh.position.set(lastState.ballX, 0.5, lastState.ballZ);
+	window.addEventListener('keyup'  , onKU);
+	window.addEventListener('keydown', onKD);
+
+	engine.registerUpdateCallback((_dt: number) =>
+	{
+		if (!lastState) return ;
+
+		ballMesh.position.set(lastState.ballX, MESH_Y, lastState.ballZ);
+
 		p1Mesh.position.z = lastState.p1z;
 		p2Mesh.position.z = lastState.p2z;
 	});
 
-	// ── WebSocket ────────────────────────────────────────────────────
 	const ws = new WebSocket(`wss://${window.location.host}/ws?token=${token}`);
+
 	let inputTick: ReturnType<typeof setInterval> | null = null;
 
-	const onPlayerReady = () => {
-		if (ws.readyState === WebSocket.OPEN) {
+	const onPlayerReady = () =>
+	{
+		if (ws.readyState === WebSocket.OPEN)
+		{
 			ws.send(JSON.stringify({ type: 'player_ready' }));
 		}
 	};
-	window.addEventListener('pong:online:playerReady', onPlayerReady);
+	window.addEventListener(EV.OL_PLAYER_READY, onPlayerReady);
 
-	ws.onopen = () => {
-		if (inviteRoomId) {
+	ws.onopen = () =>
+	{
+		if (inviteRoomId)
+		{
 			ws.send(JSON.stringify({ type: 'join_room', roomId: inviteRoomId }));
-		} else {
+		}
+		else
+		{
 			ws.send(JSON.stringify({ type: 'find_match' }));
-			window.dispatchEvent(new CustomEvent('pong:online:waiting'));
+
+			window.dispatchEvent(new CustomEvent(EV.OL_WAITING));
 		}
 
-		// 60fps input gönder
-		inputTick = setInterval(() => {
-			if (ws.readyState === WebSocket.OPEN && myPlayerNumber !== null) {
+		inputTick = setInterval(() =>
+		{
+			if (ws.readyState === WebSocket.OPEN && myPlayerNumber !== null)
 				ws.send(JSON.stringify({ type: 'input', vertical: getVerticalInput() }));
-			}
-		}, 1000 / 60);
+
+		}, INPUT_TICK_MS);
 	};
 
-	ws.onmessage = (ev: MessageEvent) => {
-		try {
+	ws.onmessage = (ev: MessageEvent) =>
+	{
+		try
+		{
 			const msg = JSON.parse(ev.data as string);
-			switch (msg.type) {
+
+			switch (msg.type)
+			{
 				case 'welcome':
-					break;
+					break ;
 
 				case 'match_found':
-					myPlayerNumber = msg.playerNumber as 1 | 2;
-					opponentName = msg.opponentName ?? 'Opponent';
+					opponentName	= msg.opponentName ?? 'Opponent';
+					myPlayerNumber	= msg.playerNumber as 1 | 2;
 
-					// Kamerayı oyuncunun paddle'ı alta gelecek şekilde döndür
 					{
 						const cam = sceneManager.getCamera();
-						if (cam) {
-							// P1 → alpha=PI (P1 altta), P2 → alpha=0 (P2 altta)
+
+						if   (cam)
+						{
 							const alpha = myPlayerNumber === 1 ? Math.PI : 0;
+
 							cam.alpha = alpha;
+
 							cam.lowerAlphaLimit = alpha;
 							cam.upperAlphaLimit = alpha;
 						}
 					}
 
-					// Mobilde dokunmatik butonlar
-					if (onlineMobile) {
+					if (onlineMobile)
+					{
 						touchControlsInstance?.dispose();
-						if (myPlayerNumber === 1) {
-							touchControlsInstance = new TouchControls([{
-								position: 'bottom',
-								config: { leftKey: 'w', leftCode: 'KeyW', rightKey: 's', rightCode: 'KeyS' },
-							}]);
-						} else {
-							touchControlsInstance = new TouchControls([{
-								position: 'bottom',
-								config: { leftKey: 's', leftCode: 'KeyS', rightKey: 'w', rightCode: 'KeyW' },
-							}]);
-						}
-						const gameContainer = canvas?.parentElement;
-						if (gameContainer) touchControlsInstance.mount(gameContainer);
+
+						const isP1 = myPlayerNumber === 1;
+
+						touchControlsInstance = new TouchControls
+						([
+							{
+								position: 'bot',
+								config	: isP1
+									? { leftKey: 'w', leftCode: 'KeyW', rightKey: 's', rightCode: 'KeyS' }
+									: { leftKey: 's', leftCode: 'KeyS', rightKey: 'w', rightCode: 'KeyW' },
+							},
+						]);
+
+						if (canvas.parentElement) touchControlsInstance.mount(canvas.parentElement);
 					}
 
 					window.dispatchEvent(
-						new CustomEvent('pong:online:matchFound', {
+						new CustomEvent(EV.OL_MATCH_FOUND,
+						{
 							detail: {
 								playerNumber: myPlayerNumber,
+
 								opponentName,
-								opponentId: msg.opponentId ?? null,
+								opponentId	: msg.opponentId ?? null,
 							},
 						})
 					);
-					break;
+					break ;
 
 				case 'both_ready':
-					window.dispatchEvent(new CustomEvent('pong:online:bothReady'));
-					break;
+					window.dispatchEvent(new CustomEvent(EV.OL_BOTH_READY));
+					break ;
 
 				case 'game_state':
-					lastState = {
-						ballX: msg.ball.position.x,
-						ballZ: msg.ball.position.z,
-						p1z: msg.paddle1.z,
-						p2z: msg.paddle2.z,
+					lastState =
+					{
+						ballX	: msg.ball.position.x,
+						ballZ	: msg.ball.position.z,
+
+						p1z		: msg.paddle1.z,
+						p2z		: msg.paddle2.z,
 					};
 					emitScore(1, msg.score.player1);
 					emitScore(2, msg.score.player2);
-					break;
+					break ;
+
+				case 'game_over':
+				{
+					const p1Name = myPlayerNumber === 1 ? playerName : opponentName;
+					const p2Name = myPlayerNumber === 2 ? playerName : opponentName;
+					emitGameOver(msg.winner === 1 ? p1Name : p2Name);
+
+					if (inputTick)
+					{
+						clearInterval(inputTick);
+						inputTick = null;
+					}
+					window.removeEventListener('keyup'	, onKU);
+					window.removeEventListener('keydown', onKD);
+					window.removeEventListener(EV.OL_PLAYER_READY, onPlayerReady);
+					break ;
+				}
 
 				case 'goal_scored':
 					break; // skor game_state ile güncelleniyor
 
-				case 'game_over': {
-					const p1Name = myPlayerNumber === 1 ? playerName : opponentName;
-					const p2Name = myPlayerNumber === 2 ? playerName : opponentName;
-					emitGameOver(msg.winner === 1 ? p1Name : p2Name);
-					// Stop input immediately but keep WS open briefly so
-					// tournament_bracket_update / tournament_finished can arrive.
-					// The WS will be properly closed by pong:stop when
-					// the user navigates away from the game screen.
-					if (inputTick) {
-						clearInterval(inputTick);
-						inputTick = null;
-					}
-					window.removeEventListener('keydown', onKD);
-					window.removeEventListener('keyup', onKU);
-					window.removeEventListener('pong:online:playerReady', onPlayerReady);
-					break;
-				}
 				case 'opponent_disconnected':
-					window.dispatchEvent(new CustomEvent('pong:online:opponentLeft'));
-					doCleanup();
-					break;
+					window.dispatchEvent(new CustomEvent(EV.OL_OPPONENT_LEFT));
+					doCleanup			();
+					break ;
 
 				case 'error':
 					console.error('[OnlineGame]', msg.message);
-					window.dispatchEvent(
+
+					window.dispatchEvent
+					(
 						new CustomEvent('pong:online:error', { detail: { message: msg.message } })
 					);
 					doCleanup();
-					break;
+					break ;
 
-				// ── Tournament events arrive on this socket while in-game ──────
-				// Forward them as window events so main.ts global handlers can update state.
-				case 'tournament_bracket_update':
-				case 'tournament_finished':
-				case 'tournament_match_ready':
 				case 'tournament_cancelled':
 					window.dispatchEvent(new CustomEvent(`pong:ws:${msg.type}`, { detail: msg }));
-					break;
+					break ;
 			}
-		} catch (e) {
+		}
+		catch (e)
+		{
 			console.error('[OnlineGame] parse error:', e);
 		}
 	};
 
-	ws.onclose = () => {
+	ws.onclose = () =>
+	{
 		doCleanup();
 	};
-	ws.onerror = () => {
-		window.dispatchEvent(
-			new CustomEvent('pong:online:error', { detail: { message: 'Connection failed' } })
+	ws.onerror = () =>
+	{
+		window.dispatchEvent
+		(
+			new CustomEvent(EV.OL_ERROR, { detail: { message: 'Connection failed' } })
 		);
 		doCleanup();
 	};
 
-	function doCleanup() {
-		if (inputTick) {
+	function doCleanup()
+	{
+		if (inputTick)
+		{
 			clearInterval(inputTick);
 			inputTick = null;
 		}
-		window.removeEventListener('keydown', onKD);
 		window.removeEventListener('keyup', onKU);
-		window.removeEventListener('pong:online:playerReady', onPlayerReady);
+		window.removeEventListener('keydown', onKD);
+		window.removeEventListener(EV.OL_PLAYER_READY, onPlayerReady);
+
 		if (ws.readyState !== WebSocket.CLOSED && ws.readyState !== WebSocket.CLOSING) ws.close();
 	}
 
 	onlineWsCleanup = doCleanup;
 
-	engine.setScene(scene);
-	engine.start();
+	engine.setScene	(scene);
+	engine.start	();
+
 	isInitialized = true;
+
 	console.log(`[PongBridge] 🌐 Online oyun: ${playerName}`);
 }
 
-// ─── UI event dinleyicileri ────────────────────────────────────────────────────
+// ─── UI Event ────────────────────────────────────────────────────────────────
 
-window.addEventListener('pong:start', (e: Event) => {
+window.addEventListener(EV.START, (e: Event) =>
+{
 	const detail = (
 		e as CustomEvent<{
-			mode?: string;
-			player1?: string;
-			player2?: string;
-			playerName?: string;
-			token?: string;
-			settings?: Record<string, unknown>;
+			mode		?: string;
+
+			player1		?: string;
+			player2		?: string;
+			playerName	?: string;
+
+			token		?: string;
+
+			settings	?: Record<string, unknown>;
 		}>
 	).detail;
 
-	if (detail.mode === 'online') {
-		initOnlineGame(detail.playerName ?? 'Player', detail.token ?? '', (detail as any).inviteRoomId);
-	} else {
-		initGame(detail.player1 ?? 'Player 1', detail.player2 ?? 'Player 2', detail.settings);
+	if (detail.mode === 'online')
+	{
+		initOnlineGame	(detail.playerName ?? 'Player', detail.token ?? '', (detail as any).inviteRoomId);
+	}
+	else
+	{
+		initGame		(detail.player1 ?? 'Player 1', detail.player2 ?? 'Player 2', detail.settings);
 	}
 });
 
-window.addEventListener('pong:pause', () => {
-	if (isInitialized) {
+window.addEventListener(EV.PAUSE, () =>
+{
+	if (isInitialized)
+	{
 		GameManager.getInstance().pauseGame();
 	}
 });
 
-window.addEventListener('pong:resume', () => {
-	if (isInitialized) {
+window.addEventListener(EV.RESUME, () =>
+{
+	if (isInitialized)
+	{
 		GameManager.getInstance().resumeGame();
 	}
 });
 
-window.addEventListener('pong:stop', () => {
-	if (onlineWsCleanup) {
-		onlineWsCleanup();
-		onlineWsCleanup = null;
-	}
-	touchControlsInstance?.dispose();
-	touchControlsInstance = null;
-	if (isInitialized) {
-		engineInstance?.dispose();
-		engineInstance = null;
-		isInitialized = false;
-		const gm = GameManager.getInstance();
-		gm.clearCallbacks();
-		gm.reset();
-	}
-});
+window.addEventListener(EV.STOP, resetSession);
 
 console.log('[PongBridge] Hazır — pong:start eventi bekleniyor.');

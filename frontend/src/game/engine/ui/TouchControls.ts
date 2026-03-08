@@ -24,7 +24,7 @@ export interface TouchRowConfig {
 }
 
 interface RowEntry {
-	position: 'top' | 'bottom';
+	position: 'top' | 'bot';
 	config: TouchRowConfig;
 }
 
@@ -55,7 +55,7 @@ export class TouchControls {
 		);
 
 		// Eğer sadece bottom varsa üstte spacer ekle
-		if (sorted.length === 1 && sorted[0].position === 'bottom') {
+		if (sorted.length === 1 && sorted[0].position === 'bot') {
 			const spacer = document.createElement('div');
 			spacer.style.flex = '1';
 			this.overlay.appendChild(spacer);

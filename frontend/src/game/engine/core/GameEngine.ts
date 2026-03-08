@@ -1,10 +1,15 @@
 import		{ InputManager	} from '../input/InputManager.js';
 
-import type { GameConfig	} from '../../types/index.js';
-
 import		{ Engine, Scene } from '@babylonjs/core';
 
 import		{ GameLoop		} from './GameLoop.js';
+
+export interface GameConfig
+{
+	canvasId	: string;
+	antialias?	: boolean;
+	targetFPS?	: number ;
+}
 
 export class GameEngine
 {
