@@ -10,8 +10,7 @@ export default async function avatarsRoutes(fastify) {
 		const { filename } = request.params;
 
 		if (!/^[a-f0-9-]+\.(jpg|jpeg|png|gif|webp)$/i.test(filename)) {
-			reply.code(400);
-			return { error: 'Invalid filename' };
+			return { success: false, error: 'Invalid filename' };
 		}
 
 		const avatarPath = path.join(AVATARS_DIR, filename);

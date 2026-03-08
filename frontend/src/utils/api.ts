@@ -75,6 +75,10 @@ async function request<T>(path: string, options: RequestInit = {}, withAuth = tr
 		throw new Error((data as ApiError).error || `HTTP ${res.status}`);
 	}
 
+	if ((data as Record<string, unknown>).success === false && (data as ApiError).error) {
+		throw new Error((data as ApiError).error);
+	}
+
 	return data as T;
 }
 
@@ -167,7 +171,7 @@ export async function apiUpdateEmail(email: string): Promise<AuthUser> {
 export async function apiChangePassword(
 	currentPassword: string,
 	newPassword: string
-): Promise<{ success: boolean }> {
+): Promise<{ success: boolean; error?: string }> {
 	return request('/me/password', {
 		method: 'PATCH',
 		body: JSON.stringify({ currentPassword, newPassword }),

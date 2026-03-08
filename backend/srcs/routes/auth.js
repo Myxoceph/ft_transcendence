@@ -23,8 +23,7 @@ export default async function authRoutes(fastify) {
 
 			const existing = getUserByEmail(email);
 			if (existing) {
-				reply.code(409);
-				return { error: 'User already exists' };
+				return { success: false, error: 'User already exists' };
 			}
 
 			const passwordHash = await bcrypt.hash(password, 10);
@@ -64,14 +63,12 @@ export default async function authRoutes(fastify) {
 
 			const user = getUserByEmail(email);
 			if (!user) {
-				reply.code(401);
-				return { error: 'Invalid credentials' };
+				return { success: false, error: 'Invalid credentials' };
 			}
 
 			const ok = await bcrypt.compare(password, user.password_hash);
 			if (!ok) {
-				reply.code(401);
-				return { error: 'Invalid credentials' };
+				return { success: false, error: 'Invalid credentials' };
 			}
 
 			if (user.two_fa_enabled) {

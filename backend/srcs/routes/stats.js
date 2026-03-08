@@ -30,8 +30,7 @@ export default async function statsRoutes(fastify) {
 
 			const user = getUserById(targetId);
 			if (!user) {
-				reply.code(404);
-				return { error: 'User not found' };
+				return { success: false, error: 'User not found' };
 			}
 
 			const stats = getUserStats(targetId);
@@ -56,8 +55,7 @@ export default async function statsRoutes(fastify) {
 
 			const user = getUserById(targetId);
 			if (!user) {
-				reply.code(404);
-				return { error: 'User not found' };
+				return { success: false, error: 'User not found' };
 			}
 
 			const history = getMatchHistory(targetId);
@@ -86,8 +84,7 @@ export default async function statsRoutes(fastify) {
 			const targetId = Number(request.params.id);
 			const user = getUserById(targetId);
 			if (!user) {
-				reply.code(404);
-				return { error: 'User not found' };
+				return { success: false, error: 'User not found' };
 			}
 			const history = getUserTournamentHistory(targetId);
 			return { user_id: targetId, username: user.username, tournament_history: history };

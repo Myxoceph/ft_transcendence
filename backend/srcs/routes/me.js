@@ -36,8 +36,7 @@ export default async function meRoutes(fastify) {
 			const user = getUserById(userId);
 
 			if (!user) {
-				reply.code(404);
-				return { error: 'User not found' };
+				return { success: false, error: 'User not found' };
 			}
 
 			if (user.avatar_url) {
@@ -90,8 +89,7 @@ export default async function meRoutes(fastify) {
 
 			const existing = getUserByUsername(username);
 			if (existing && existing.id !== userId) {
-				reply.code(409);
-				return { error: 'Username already taken' };
+				return { success: false, error: 'Username already taken' };
 			}
 
 			updateUsername(userId, username);
@@ -142,20 +140,17 @@ export default async function meRoutes(fastify) {
 			const data = await request.file();
 
 			if (!data) {
-				reply.code(400);
-				return { error: 'No file uploaded' };
+				return { success: false, error: 'No file uploaded' };
 			}
 
 			const buffer = await data.toBuffer();
 
 			if (!validateFileSize(buffer.length)) {
-				reply.code(400);
-				return { error: 'File too large. Maximum size is 5MB' };
+				return { success: false, error: 'File too large. Maximum size is 5MB' };
 			}
 
 			if (!validateFileType(data.mimetype, buffer)) {
-				reply.code(400);
-				return { error: 'Invalid file type. Only JPEG, PNG, GIF, and WebP are allowed' };
+				return { success: false, error: 'Invalid file type. Only JPEG, PNG, GIF, and WebP are allowed' };
 			}
 
 			const filename = generateUniqueFilename(data.filename);
@@ -208,14 +203,12 @@ export default async function meRoutes(fastify) {
 
 			const currentUser = getUserById(userId);
 			if (!currentUser.password_hash) {
-				reply.code(400);
-				return { error: 'Cannot change email for OAuth accounts' };
+				return { success: false, error: 'Cannot change email for OAuth accounts' };
 			}
 
 			const existing = getUserByEmail(email);
 			if (existing && existing.id !== userId) {
-				reply.code(409);
-				return { error: 'Email already in use' };
+				return { success: false, error: 'Email already in use' };
 			}
 
 			updateUserEmail(userId, email);
@@ -258,19 +251,16 @@ export default async function meRoutes(fastify) {
 			const user = getUserById(userId);
 
 			if (!user) {
-				reply.code(404);
-				return { error: 'User not found' };
+				return { success: false, error: 'User not found' };
 			}
 
 			if (!user.password_hash) {
-				reply.code(400);
-				return { error: 'Cannot change password for OAuth accounts' };
+				return { success: false, error: 'Cannot change password for OAuth accounts' };
 			}
 
 			const isValid = await bcrypt.compare(currentPassword, user.password_hash);
 			if (!isValid) {
-				reply.code(401);
-				return { error: 'Current password is incorrect' };
+				return { success: false, error: 'Current password is incorrect' };
 			}
 
 			const newPasswordHash = await bcrypt.hash(newPassword, 10);

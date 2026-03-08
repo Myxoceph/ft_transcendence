@@ -18,8 +18,7 @@ export default async function twoFARoutes(fastify) {
 		const user = getUserById(userId);
 
 		if (user.two_fa_enabled) {
-			reply.code(400);
-			return { error: '2FA is already enabled' };
+			return { success: false, error: '2FA is already enabled' };
 		}
 
 		const secret = authenticator.generateSecret();
@@ -51,14 +50,12 @@ export default async function twoFARoutes(fastify) {
 			const secret = get2FASecret(userId);
 
 			if (!secret) {
-				reply.code(400);
-				return { error: '2FA setup not initiated. Call /2fa/setup first.' };
+				return { success: false, error: '2FA setup not initiated. Call /2fa/setup first.' };
 			}
 
 			const isValid = authenticator.verify({ token: code, secret });
 			if (!isValid) {
-				reply.code(400);
-				return { error: 'Invalid code. Please try again.' };
+				return { success: false, error: 'Invalid code. Please try again.' };
 			}
 
 			enable2FA(userId);
@@ -87,14 +84,12 @@ export default async function twoFARoutes(fastify) {
 			const secret = get2FASecret(userId);
 
 			if (!secret) {
-				reply.code(400);
-				return { error: '2FA is not enabled' };
+				return { success: false, error: '2FA is not enabled' };
 			}
 
 			const isValid = authenticator.verify({ token: code, secret });
 			if (!isValid) {
-				reply.code(401);
-				return { error: 'Invalid code' };
+				return { success: false, error: 'Invalid code' };
 			}
 
 			disable2FA(userId);
@@ -124,25 +119,21 @@ export default async function twoFARoutes(fastify) {
 			try {
 				payload = jwt.verify(tempToken, process.env.JWT_SECRET);
 			} catch {
-				reply.code(401);
-				return { error: 'Invalid or expired session. Please log in again.' };
+				return { success: false, error: 'Invalid or expired session. Please log in again.' };
 			}
 
 			if (!payload.twoFAPending) {
-				reply.code(400);
-				return { error: 'Token is not a 2FA pending token' };
+				return { success: false, error: 'Token is not a 2FA pending token' };
 			}
 
 			const secret = get2FASecret(payload.id);
 			if (!secret) {
-				reply.code(400);
-				return { error: '2FA is not configured for this account' };
+				return { success: false, error: '2FA is not configured for this account' };
 			}
 
 			const isValid = authenticator.verify({ token: code, secret });
 			if (!isValid) {
-				reply.code(401);
-				return { error: 'Invalid code' };
+				return { success: false, error: 'Invalid code' };
 			}
 
 			const token = jwt.sign({ id: payload.id, email: payload.email }, process.env.JWT_SECRET, {
