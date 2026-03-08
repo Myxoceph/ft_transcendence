@@ -37,6 +37,6 @@ export class TransformComponent implements Component
 
 	public clone(): TransformComponent
 	{
-		return new TransformComponent(this.position, this.rotation, this.scale);
+		return new  TransformComponent(this.position, this.rotation, this.scale);
 	}
 }
