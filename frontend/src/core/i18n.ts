@@ -222,6 +222,16 @@ export interface Translations {
 	game_local_controls: string;
 	game_canvas_label: string;
 	game_back_tournament_btn: string;
+
+	invite_pong_title: string;
+	invite_wants_play: string;
+	invite_accept: string;
+	invite_decline: string;
+	invite_declined: string;
+	invite_friend_request: string;
+	invite_tournament_title: string;
+	invite_tournament_msg: string;
+	invite_champion_results: string;
 }
 
 const en: Translations = {
@@ -447,6 +457,16 @@ const en: Translations = {
 	game_local_controls: '[ESC]/[P] PAUSE · [F] FULLSCREEN',
 	game_canvas_label: 'Pong game canvas',
 	game_back_tournament_btn: 'BACK TO TOURNAMENT',
+
+	invite_pong_title: '🎮 PONG INVITE',
+	invite_wants_play: 'WANTS TO PLAY!',
+	invite_accept: 'ACCEPT',
+	invite_decline: 'DECLINE',
+	invite_declined: 'DECLINED YOUR INVITE',
+	invite_friend_request: '👤 NEW FRIEND REQUEST',
+	invite_tournament_title: '🏆 TOURNAMENT INVITE',
+	invite_tournament_msg: 'INVITES YOU TO',
+	invite_champion_results: 'Return to tournament to see results',
 };
 
 const tr: Translations = {
@@ -671,6 +691,16 @@ const tr: Translations = {
 	game_local_controls: '[ESC]/[P] DURAKLAT · [F] TAM EKRAN',
 	game_canvas_label: 'Pong oyun alanı',
 	game_back_tournament_btn: 'TURNUVAYA DÖN',
+
+	invite_pong_title: '🎮 PONG DAVETİ',
+	invite_wants_play: 'OYNAMAK İSTİYOR!',
+	invite_accept: 'KABUL ET',
+	invite_decline: 'REDDET',
+	invite_declined: 'DAVETİNİZİ REDDETTİ',
+	invite_friend_request: '👤 YENİ ARKADAŞLIK İSTEĞİ',
+	invite_tournament_title: '🏆 TURNUVA DAVETİ',
+	invite_tournament_msg: 'SİZİ DAVET EDİYOR:',
+	invite_champion_results: 'Sonuçları görmek için turnuvaya dönün',
 };
 
 const fr: Translations = {
@@ -895,6 +925,16 @@ const fr: Translations = {
 	game_local_controls: '[ESC]/[P] PAUSE · [F] PLEIN ÉCRAN',
 	game_canvas_label: 'Zone de jeu Pong',
 	game_back_tournament_btn: 'RETOUR AU TOURNOI',
+
+	invite_pong_title: '🎮 INVITATION PONG',
+	invite_wants_play: 'VEUT JOUER !',
+	invite_accept: 'ACCEPTER',
+	invite_decline: 'REFUSER',
+	invite_declined: 'A REFUSÉ VOTRE INVITATION',
+	invite_friend_request: '👤 NOUVELLE DEMANDE D\'AMI',
+	invite_tournament_title: '🏆 INVITATION AU TOURNOI',
+	invite_tournament_msg: 'VOUS INVITE À',
+	invite_champion_results: 'Retournez au tournoi pour voir les résultats',
 };
 
 const LOCALES: Record<Locale, Translations> = { en, tr, fr };

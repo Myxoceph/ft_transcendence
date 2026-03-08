@@ -307,12 +307,12 @@ function showInviteToast(fromId: number, fromUsername: string): void {
 
   const header = document.createElement('div');
   header.className = 'font-pixel text-[8px] text-purple-500 tracking-widest uppercase mb-1';
-  header.textContent = '🎮 PONG INVITE';
+  header.textContent = i18n.t('invite_pong_title');
   toast.appendChild(header);
 
   const msg = document.createElement('div');
   msg.className = 'font-pixel text-[10px] text-purple-200 tracking-wide';
-  msg.textContent = `${fromUsername.toUpperCase()} WANTS TO PLAY!`;
+  msg.textContent = `${fromUsername.toUpperCase()} ${i18n.t('invite_wants_play')}`;
   toast.appendChild(msg);
 
   const btnRow = document.createElement('div');
@@ -325,7 +325,7 @@ function showInviteToast(fromId: number, fromUsername: string): void {
     'text-purple-100 hover:bg-purple-600',
     'transition-colors focus:outline-none cursor-pointer',
   ].join(' ');
-  acceptBtn.textContent = 'ACCEPT';
+  acceptBtn.textContent = i18n.t('invite_accept');
   acceptBtn.addEventListener('click', () => {
     ChatService.sendGameInviteAccept(fromId);
     dismissInviteToast();
@@ -338,7 +338,7 @@ function showInviteToast(fromId: number, fromUsername: string): void {
     'text-purple-600 hover:border-purple-600 hover:text-purple-400',
     'transition-colors focus:outline-none cursor-pointer',
   ].join(' ');
-  declineBtn.textContent = 'DECLINE';
+  declineBtn.textContent = i18n.t('invite_decline');
   declineBtn.addEventListener('click', () => {
     ChatService.sendGameInviteDecline(fromId);
     dismissInviteToast();
@@ -375,7 +375,7 @@ function showDeclineToast(fromUsername: string): void {
     'p-3 w-64',
     'font-pixel text-[8px] text-purple-500 tracking-wide',
   ].join(' ');
-  toast.textContent = `${fromUsername.toUpperCase()} DECLINED YOUR INVITE`;
+  toast.textContent = `${fromUsername.toUpperCase()} ${i18n.t('invite_declined')}`;
   document.body.appendChild(toast);
   setTimeout(() => toast.remove(), 3000);
 }
@@ -395,7 +395,7 @@ function showFriendRequestToast(): void {
     'p-3 w-64 cursor-pointer',
     'font-pixel text-[8px] text-purple-300 tracking-wide',
   ].join(' ');
-  toast.textContent = '👤 NEW FRIEND REQUEST';
+  toast.textContent = i18n.t('invite_friend_request');
   toast.addEventListener('click', () => {
     toast.remove();
     window.location.hash = '#/profile';
@@ -416,12 +416,25 @@ function showTournamentChampionToast(championUsername: string): void {
     'shadow-[0_0_40px_rgba(234,179,8,0.6)]',
     'p-4 flex flex-col items-center gap-2',
   ].join(' ');
-  toast.innerHTML = `
-    <div class="text-2xl">🏆</div>
-    <div class="font-pixel text-[8px] text-yellow-400 tracking-widest uppercase">Tournament Champion</div>
-    <div class="font-pixel text-sm text-yellow-200 tracking-widest uppercase">${championUsername}</div>
-    <div class="font-pixel text-[7px] text-yellow-700 tracking-widest">Return to tournament to see results</div>
-  `;
+  const trophy = document.createElement('div');
+  trophy.className = 'text-2xl';
+  trophy.textContent = '🏆';
+  toast.appendChild(trophy);
+
+  const champLabel = document.createElement('div');
+  champLabel.className = 'font-pixel text-[8px] text-yellow-400 tracking-widest uppercase';
+  champLabel.textContent = i18n.t('tournament_champion_label');
+  toast.appendChild(champLabel);
+
+  const champName = document.createElement('div');
+  champName.className = 'font-pixel text-sm text-yellow-200 tracking-widest uppercase';
+  champName.textContent = championUsername;
+  toast.appendChild(champName);
+
+  const champHint = document.createElement('div');
+  champHint.className = 'font-pixel text-[7px] text-yellow-700 tracking-widest';
+  champHint.textContent = i18n.t('invite_champion_results');
+  toast.appendChild(champHint);
   document.body.appendChild(toast);
   setTimeout(() => toast.remove(), 8000);
 }
@@ -449,12 +462,12 @@ function showTournamentInviteToast(data: import('./utils/ChatService.js').Tourna
 
   const header = document.createElement('div');
   header.className = 'font-pixel text-[8px] text-purple-500 tracking-widest uppercase mb-1';
-  header.textContent = '🏆 TOURNAMENT INVITE';
+  header.textContent = i18n.t('invite_tournament_title');
   toast.appendChild(header);
 
   const msg = document.createElement('div');
   msg.className = 'font-pixel text-[10px] text-purple-200 tracking-wide';
-  msg.textContent = `${data.fromUsername.toUpperCase()} INVITES YOU TO "${data.tournamentName.toUpperCase()}" (${data.size}P)`;
+  msg.textContent = `${data.fromUsername.toUpperCase()} ${i18n.t('invite_tournament_msg')} "${data.tournamentName.toUpperCase()}" (${data.size}P)`;
   toast.appendChild(msg);
 
   const btnRow = document.createElement('div');
@@ -467,7 +480,7 @@ function showTournamentInviteToast(data: import('./utils/ChatService.js').Tourna
     'text-purple-100 hover:bg-purple-600',
     'transition-colors focus:outline-none cursor-pointer',
   ].join(' ');
-  acceptBtn.textContent = 'ACCEPT';
+  acceptBtn.textContent = i18n.t('invite_accept');
   acceptBtn.addEventListener('click', () => {
     ChatService.sendTournamentInviteAccept(data.tournamentId, data.fromId);
     state.set('pendingTournamentInvite', null);
@@ -481,7 +494,7 @@ function showTournamentInviteToast(data: import('./utils/ChatService.js').Tourna
     'text-purple-600 hover:border-purple-600 hover:text-purple-400',
     'transition-colors focus:outline-none cursor-pointer',
   ].join(' ');
-  declineBtn.textContent = 'DECLINE';
+  declineBtn.textContent = i18n.t('invite_decline');
   declineBtn.addEventListener('click', () => {
     ChatService.sendTournamentInviteDecline(data.tournamentId, data.fromId);
     state.set('pendingTournamentInvite', null);

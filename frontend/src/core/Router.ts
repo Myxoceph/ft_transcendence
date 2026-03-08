@@ -25,11 +25,6 @@ export class Router {
 		return this;
 	}
 
-	addGuard(guard: RouteGuard): this {
-		this.guards.push(guard);
-		return this;
-	}
-
 	onNotFound(handler: RouteHandler): this {
 		this.notFoundHandler = handler;
 		return this;
@@ -41,11 +36,6 @@ export class Router {
 
 	getCurrentPath(): string {
 		return this.currentPath;
-	}
-
-	replace(path: string): void {
-		const base = window.location.href.split('#')[0];
-		window.location.replace(`${base}#${path}`);
 	}
 
 	private handleRoute(): void {
