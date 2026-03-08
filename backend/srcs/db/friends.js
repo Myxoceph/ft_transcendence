@@ -11,27 +11,10 @@ export function sendFriendRequest(userId, friendId) {
 export function acceptFriendRequest(userId, friendId) {
 	const stmt = db.prepare(`
 		UPDATE friendships
-		SET status = 'accepted', updated_at = CURRENT_TIMESTAMP
+		SET status = 'accepted'
 		WHERE requester_id = ? AND addressee_id = ?
 	`);
 	return stmt.run(friendId, userId);
-}
-
-export function rejectFriendRequest(userId, friendId) {
-	const stmt = db.prepare(`
-		DELETE FROM friendships
-		WHERE requester_id = ? AND addressee_id = ?
-	`);
-	return stmt.run(friendId, userId);
-}
-
-export function removeFriend(userId, friendId) {
-	const stmt = db.prepare(`
-		DELETE FROM friendships
-		WHERE (requester_id = ? AND addressee_id = ?)
-		   OR (requester_id = ? AND addressee_id = ?)
-	`);
-	return stmt.run(userId, friendId, friendId, userId);
 }
 
 export function blockUser(userId, blockedUserId) {
@@ -215,22 +198,4 @@ export function isBlocked(userId, otherUserId) {
 		.get(userId, otherUserId, otherUserId, userId);
 
 	return result.count > 0;
-}
-
-export function getBlockedUsers(userId) {
-	return db
-		.prepare(
-			`
-		SELECT 
-			u.id,
-			u.username,
-			u.avatar_url,
-			b.created_at as blocked_at
-		FROM blocked_users b
-		JOIN users u ON b.blocked_user_id = u.id
-		WHERE b.user_id = ?
-		ORDER BY b.created_at DESC
-	`
-		)
-		.all(userId);
 }

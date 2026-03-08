@@ -181,9 +181,8 @@ export class TournamentManager {
 			const slot = i % 2 === 0 ? 'player1' : 'player2';
 			next[ni][slot] = m.winner;
 
-			const nm = next[ni];
-
 			if (byeAutoAdvance) {
+				const nm = next[ni];
 				if (nm.player1 != null && nm.player2 === null) {
 					nm.winner = nm.player1;
 					nm.played = true;
@@ -192,21 +191,6 @@ export class TournamentManager {
 					nm.winner = nm.player2;
 					nm.played = true;
 					this._propagateWinners(fromRound + 1, true);
-				}
-			} else {
-				const otherI = i % 2 === 0 ? i + 1 : i - 1;
-				const otherFeeder = curr[otherI];
-				const otherSlot = i % 2 === 0 ? 'player2' : 'player1';
-
-				if (nm[otherSlot] === null && otherFeeder && otherFeeder.played && otherFeeder.winner === null) {
-				} else if (nm.player1 != null && nm.player2 === null && otherFeeder && otherFeeder.played) {
-					nm.winner = nm.player1;
-					nm.played = true;
-					this._propagateWinners(fromRound + 1, false);
-				} else if (nm.player2 != null && nm.player1 === null && otherFeeder && otherFeeder.played) {
-					nm.winner = nm.player2;
-					nm.played = true;
-					this._propagateWinners(fromRound + 1, false);
 				}
 			}
 		}
