@@ -34,29 +34,24 @@ export default async function friendsRoutes(fastify) {
 			const friendId = parseInt(request.params.userId, 10);
 
 			if (currentUserId === friendId) {
-				reply.code(400);
-				return { error: 'Cannot send friend request to yourself' };
+				return { success: false, error: 'Cannot send friend request to yourself' };
 			}
 
 			const friend = getUserById(friendId);
 			if (!friend) {
-				reply.code(404);
-				return { error: 'User not found' };
+				return { success: false, error: 'User not found' };
 			}
 
 			if (isBlocked(currentUserId, friendId)) {
-				reply.code(403);
-				return { error: 'Cannot send friend request to this user' };
+				return { success: false, error: 'Cannot send friend request to this user' };
 			}
 
 			const status = checkFriendshipStatus(currentUserId, friendId);
 			if (status === 'accepted') {
-				reply.code(409);
-				return { error: 'Already friends' };
+				return { success: false, error: 'Already friends' };
 			}
 			if (status === 'pending') {
-				reply.code(409);
-				return { error: 'Friend request already sent' };
+				return { success: false, error: 'Friend request already sent' };
 			}
 
 			try {
@@ -75,8 +70,7 @@ export default async function friendsRoutes(fastify) {
 
 				return { success: true };
 			} catch (err) {
-				reply.code(500);
-				return { error: 'Failed to send friend request' };
+				return { success: false, error: 'Failed to send friend request' };
 			}
 		}
 	);
@@ -163,8 +157,7 @@ export default async function friendsRoutes(fastify) {
 
 			const status = checkFriendshipStatus(currentUserId, friendId);
 			if (status !== 'pending') {
-				reply.code(400);
-				return { error: 'No pending friend request from this user' };
+				return { success: false, error: 'No pending friend request from this user' };
 			}
 
 			acceptFriendRequest(currentUserId, friendId);
@@ -227,14 +220,12 @@ export default async function friendsRoutes(fastify) {
 			const blockedUserId = parseInt(request.params.userId, 10);
 
 			if (currentUserId === blockedUserId) {
-				reply.code(400);
-				return { error: 'Cannot block yourself' };
+				return { success: false, error: 'Cannot block yourself' };
 			}
 
 			const user = getUserById(blockedUserId);
 			if (!user) {
-				reply.code(404);
-				return { error: 'User not found' };
+				return { success: false, error: 'User not found' };
 			}
 
 			try {
@@ -242,11 +233,9 @@ export default async function friendsRoutes(fastify) {
 				return { success: true };
 			} catch (err) {
 				if (err.code === 'SQLITE_CONSTRAINT') {
-					reply.code(409);
-					return { error: 'User already blocked' };
+					return { success: false, error: 'User already blocked' };
 				}
-				reply.code(500);
-				return { error: 'Failed to block user' };
+				return { success: false, error: 'Failed to block user' };
 			}
 		}
 	);

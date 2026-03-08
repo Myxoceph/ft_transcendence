@@ -155,7 +155,7 @@ export class SettingsScreen {
 
 	private buildSection(title: string, rows: HTMLElement[]): HTMLDivElement {
 		const section = document.createElement('div');
-		section.className = ['border-4', 'border-purple-800', 'bg-[#120820]', 'pverflow-hidden'].join(
+		section.className = ['border-4', 'border-purple-800', 'bg-[#120820]', 'overflow-hidden'].join(
 			' '
 		);
 
@@ -374,7 +374,7 @@ export class SettingsScreen {
 
 		const labelEl = document.createElement('span');
 		labelEl.className = 'font-mono text-sm text-purple-300';
-		labelEl.textContent = 'Fullscreena';
+		labelEl.textContent = i18n.t('settings_fullscreen');
 		row.appendChild(labelEl);
 
 		const btn = new Button({

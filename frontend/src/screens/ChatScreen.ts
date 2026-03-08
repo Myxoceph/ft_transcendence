@@ -57,16 +57,12 @@ export class ChatScreen {
 		incoming: [],
 		sent: [],
 	};
-	private activeConvStatus: FriendStatus = 'none';
-
 	private convListEl: HTMLDivElement | null = null;
 	private msgPaneEl: HTMLDivElement | null = null;
 	private msgListEl: HTMLDivElement | null = null;
 	private typingIndicatorEl: HTMLDivElement | null = null;
 	private msgInput: HTMLInputElement | null = null;
-	private headerNameEl: HTMLSpanElement | null = null;
 	private headerStatusEl: HTMLSpanElement | null = null;
-	private emptyRightEl: HTMLDivElement | null = null;
 	private newChatOverlay: HTMLDivElement | null = null;
 	private statusDotEl: HTMLSpanElement | null = null;
 	private reqBadgeEl: HTMLSpanElement | null = null;
@@ -84,7 +80,6 @@ export class ChatScreen {
 	private pollTimer: ReturnType<typeof setInterval> | null = null;
 	private keyHandler: ((e: KeyboardEvent) => void) | null = null;
 	private _unsubI18n: (() => void) | null = null;
-	private _container: HTMLElement | null = null;
 
 	constructor(router: Router) {
 		this.router = router;
@@ -94,7 +89,6 @@ export class ChatScreen {
 	mount(container: HTMLElement): void {
 		this._unsubI18n?.();
 		this._unsubI18n = null;
-		this._container = container;
 		this.el.innerHTML = '';
 		this.el.className = [
 			'relative w-full h-full flex flex-col',
@@ -151,12 +145,10 @@ export class ChatScreen {
 		this.loadFriends().catch(() => {});
 		this.showMyProfile().catch(() => {});
 
-		// Sync message badge with current unread count on mount
 		apiGetUnreadCount().then(({ count }) => {
 			state.set('unreadCount', count);
 		}).catch(() => {});
 
-		// Opening ChatScreen on the Friends tab clears the pending request indicator
 		if (this.activeTab === 'friends') state.set('pendingRequestCount', 0);
 
 		this.pollTimer = setInterval(() => this.loadConversations(), 10_000);
@@ -212,7 +204,6 @@ export class ChatScreen {
 		const left = document.createElement('div');
 		left.className = 'flex items-center gap-3';
 
-		/* hamburger button – visible only on mobile */
 		const hamburger = document.createElement('button');
 		hamburger.className =
 			'md:hidden font-pixel text-sm text-purple-400 hover:text-purple-200 transition-colors duration-150 focus:outline-none';
@@ -236,7 +227,7 @@ export class ChatScreen {
 		connBadge.id = 'chat-conn-badge';
 		connBadge.className =
 			'font-mono text-[9px] text-green-400 border border-green-700 rounded px-1 py-0 leading-tight';
-		connBadge.textContent = '⬤ CONNECTED';
+		connBadge.textContent = '';
 		this.connBadgeEl = connBadge;
 		this.updateConnBadge(connBadge);
 		left.appendChild(connBadge);
@@ -270,10 +261,8 @@ export class ChatScreen {
 			'w-64 flex-shrink-0',
 			'border-r border-purple-900/50',
 			'overflow-hidden',
-			/* mobile: fixed off-screen, slide in */
 			'fixed inset-y-0 left-0 z-40 bg-[#1F1135]',
 			'transform -translate-x-full transition-transform duration-300',
-			/* desktop: normal flow */
 			'md:relative md:translate-x-0 md:z-auto',
 		].join(' ');
 		this.leftPanelEl = panel;
@@ -383,7 +372,6 @@ export class ChatScreen {
 
 		const empty = document.createElement('div');
 		empty.className = 'flex flex-col items-center justify-center flex-1 gap-3 text-center px-6';
-		this.emptyRightEl = empty;
 
 		const emptyIcon = document.createElement('div');
 		emptyIcon.className = 'text-5xl opacity-20';
@@ -450,7 +438,6 @@ export class ChatScreen {
 		const nameEl = document.createElement('span');
 		nameEl.className = 'font-pixel text-xs text-purple-200';
 		nameEl.textContent = conv.username ?? `User #${conv.user_id}`;
-		this.headerNameEl = nameEl;
 
 		const statusEl = document.createElement('span');
 		statusEl.className = 'font-mono text-[9px] flex items-center gap-1';
@@ -1749,7 +1736,6 @@ export class ChatScreen {
 		this.msgPaneEl.innerHTML = '';
 		const empty = document.createElement('div');
 		empty.className = 'flex flex-col items-center justify-center flex-1 gap-3 text-center px-6';
-		this.emptyRightEl = empty;
 		const emptyIcon = document.createElement('div');
 		emptyIcon.className = 'text-5xl opacity-20';
 		emptyIcon.textContent = '👥';
@@ -1817,7 +1803,6 @@ export class ChatScreen {
 		if (!this.actionBarEl) return;
 		try {
 			const { status } = await apiGetFriendStatus(userId);
-			this.activeConvStatus = status;
 			this.renderActionBar(userId, status);
 		} catch {
 			/* ignore */

@@ -22,8 +22,7 @@ export default async function googleAuthRoutes(fastify) {
 		const { code } = request.query;
 
 		if (!code) {
-			reply.code(400);
-			return { error: 'Authorization code missing' };
+			return { success: false, error: 'Authorization code missing' };
 		}
 
 		const tokenResponse = await fetch(GOOGLE_TOKEN_URL, {
@@ -41,8 +40,7 @@ export default async function googleAuthRoutes(fastify) {
 		});
 
 		if (!tokenResponse.ok) {
-			reply.code(500);
-			return { error: 'Failed to exchange authorization code' };
+			return { success: false, error: 'Failed to exchange authorization code' };
 		}
 
 		const tokenData = await tokenResponse.json();
@@ -55,8 +53,7 @@ export default async function googleAuthRoutes(fastify) {
 		});
 
 		if (!userInfoResponse.ok) {
-			reply.code(500);
-			return { error: 'Failed to fetch user info' };
+			return { success: false, error: 'Failed to fetch user info' };
 		}
 
 		const userInfo = await userInfoResponse.json();

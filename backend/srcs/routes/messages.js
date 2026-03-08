@@ -33,8 +33,7 @@ export default async function messagesRoutes(fastify) {
 			const { limit = 50, offset = 0 } = request.query;
 
 			if (currentUserId === otherUserId) {
-				reply.code(400);
-				return { error: 'Cannot message yourself' };
+				return { success: false, error: 'Cannot message yourself' };
 			}
 
 			const messages = getMessagesBetweenUsers(currentUserId, otherUserId, limit, offset);

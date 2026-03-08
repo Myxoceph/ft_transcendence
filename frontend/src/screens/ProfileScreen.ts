@@ -463,6 +463,10 @@ export class ProfileScreen {
 				errorEl.textContent = '> ' + i18n.t('profile_password_current_required');
 				return;
 			}
+			if (current.length < 8) {
+				errorEl.textContent = '> ' + i18n.t('profile_password_min_length');
+				return;
+			}
 			if (newPw.length < 8) {
 				errorEl.textContent = '> ' + i18n.t('profile_password_min_length');
 				return;
@@ -476,16 +480,20 @@ export class ProfileScreen {
 			saveBtn.textContent = i18n.t('profile_saving');
 
 			try {
-				await apiChangePassword(current, newPw);
-				errorEl.className = 'font-pixel text-[8px] text-green-400 min-h-[1.2em]';
-				errorEl.textContent = '✓ ' + i18n.t('profile_password_saved');
-				currentInput.value = '';
-				newInput.value = '';
-				confirmInput.value = '';
-				setTimeout(() => {
-					errorEl.textContent = '';
-					errorEl.className = 'font-pixel text-[8px] text-red-400 min-h-[1.2em]';
-				}, 2000);
+				const result = await apiChangePassword(current, newPw);
+				if (!result.success) {
+					errorEl.textContent = `> ${(result.error ?? i18n.t('profile_save_failed')).toUpperCase()}`;
+				} else {
+					errorEl.className = 'font-pixel text-[8px] text-green-400 min-h-[1.2em]';
+					errorEl.textContent = '✓ ' + i18n.t('profile_password_saved');
+					currentInput.value = '';
+					newInput.value = '';
+					confirmInput.value = '';
+					setTimeout(() => {
+						errorEl.textContent = '';
+						errorEl.className = 'font-pixel text-[8px] text-red-400 min-h-[1.2em]';
+					}, 2000);
+				}
 			} catch (ex) {
 				errorEl.textContent = `> ${ex instanceof Error ? ex.message.toUpperCase() : i18n.t('profile_save_failed')}`;
 			} finally {
