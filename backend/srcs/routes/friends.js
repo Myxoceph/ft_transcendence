@@ -1,7 +1,6 @@
 import {
 	sendFriendRequest,
 	acceptFriendRequest,
-	rejectFriendRequest,
 	blockUser,
 	unblockUser,
 	getFriendsList,
@@ -10,9 +9,7 @@ import {
 	checkFriendshipStatus,
 	getFriendshipDetails,
 	removeFriendOrRequest,
-	getOnlineFriends,
 	isBlocked,
-	getBlockedUsers,
 } from '../db/friends.js';
 import { getUserById } from '../db/users.js';
 import { connectedUsers } from './ws.js';
@@ -146,19 +143,6 @@ export default async function friendsRoutes(fastify) {
 		}
 	);
 
-	fastify.get(
-		'/friends/sent',
-		{
-			preHandler: fastify.authGuard,
-		},
-		async (request) => {
-			const userId = request.user.id;
-			const requests = getSentRequests(userId);
-
-			return { requests };
-		}
-	);
-
 	fastify.patch(
 		'/friends/:userId/accept',
 		{
@@ -195,36 +179,6 @@ export default async function friendsRoutes(fastify) {
 					})
 				);
 			}
-
-			return { success: true };
-		}
-	);
-
-	fastify.patch(
-		'/friends/:userId/reject',
-		{
-			preHandler: fastify.authGuard,
-			schema: {
-				params: {
-					type: 'object',
-					required: ['userId'],
-					properties: {
-						userId: { type: 'string', pattern: '^[0-9]+$' },
-					},
-				},
-			},
-		},
-		async (request, reply) => {
-			const currentUserId = request.user.id;
-			const friendId = parseInt(request.params.userId, 10);
-
-			const status = checkFriendshipStatus(currentUserId, friendId);
-			if (status !== 'pending') {
-				reply.code(400);
-				return { error: 'No pending friend request from this user' };
-			}
-
-			rejectFriendRequest(currentUserId, friendId);
 
 			return { success: true };
 		}
@@ -321,29 +275,4 @@ export default async function friendsRoutes(fastify) {
 		}
 	);
 
-	fastify.get(
-		'/friends/blocked',
-		{
-			preHandler: fastify.authGuard,
-		},
-		async (request) => {
-			const userId = request.user.id;
-			const blocked = getBlockedUsers(userId);
-
-			return { blocked };
-		}
-	);
-
-	fastify.get(
-		'/friends/online',
-		{
-			preHandler: fastify.authGuard,
-		},
-		async (request) => {
-			const userId = request.user.id;
-			const friends = getOnlineFriends(userId);
-
-			return { friends };
-		}
-	);
 }

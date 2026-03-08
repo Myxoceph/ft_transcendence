@@ -6,6 +6,7 @@ import { Button } from '../components/Button.js';
 import { getToken } from '../utils/api.js';
 import { ChatService } from '../utils/ChatService.js';
 import { isMobile } from '../game/engine/ui/TouchControls.js';
+import { escapeHtml } from '../utils/dom.js';
 
 export class GameScreen {
 	private router: Router;
@@ -664,9 +665,9 @@ export class GameScreen {
 		} else {
 			const s = state.get('settings');
 			bar.innerHTML = `
-        <span>${s.player1Up.toUpperCase()}/${s.player1Down.toUpperCase()} — ${i18n.t('game_p1_move')}</span>
+        <span>${escapeHtml(s.player1Up).toUpperCase()}/${escapeHtml(s.player1Down).toUpperCase()} — ${i18n.t('game_p1_move')}</span>
         <span class="text-purple-700">${i18n.t('game_local_controls')}</span>
-        <span>${s.player2Up === 'ArrowUp' ? '↑' : s.player2Up}/${s.player2Down === 'ArrowDown' ? '↓' : s.player2Down} — ${i18n.t('game_p2_move')}</span>
+        <span>${s.player2Up === 'ArrowUp' ? '↑' : escapeHtml(s.player2Up)}/${s.player2Down === 'ArrowDown' ? '↓' : escapeHtml(s.player2Down)} — ${i18n.t('game_p2_move')}</span>
       `;
 		}
 

@@ -12,6 +12,7 @@ import { ChatService } from './utils/ChatService.js';
 import type { GameInviteEvent, GameInviteStartEvent, GameInviteDeclinedEvent, TournamentInviteEvent, TournamentMatchReadyEvent } from './utils/ChatService.js';
 import { i18n } from './core/i18n.js';
 import type { Locale } from './core/i18n.js';
+import { escapeHtml } from './utils/dom.js';
 
 async function boot(): Promise<void> {
   state.loadSettings();
@@ -416,6 +417,12 @@ function showTournamentChampionToast(championUsername: string): void {
     'shadow-[0_0_40px_rgba(234,179,8,0.6)]',
     'p-4 flex flex-col items-center gap-2',
   ].join(' ');
+  toast.innerHTML = `
+    <div class="text-2xl">🏆</div>
+    <div class="font-pixel text-[8px] text-yellow-400 tracking-widest uppercase">Tournament Champion</div>
+    <div class="font-pixel text-sm text-yellow-200 tracking-widest uppercase">${escapeHtml(championUsername)}</div>
+    <div class="font-pixel text-[7px] text-yellow-700 tracking-widest">Return to tournament to see results</div>
+  `;
   const trophy = document.createElement('div');
   trophy.className = 'text-2xl';
   trophy.textContent = '🏆';

@@ -32,18 +32,6 @@ export function getMessagesBetweenUsers(userId1, userId2, limit = 50, offset = 0
 		.all(userId1, userId2, userId2, userId1, limit, offset);
 }
 
-export function markMessageAsRead(messageId, userId) {
-	return db
-		.prepare(
-			`
-		UPDATE messages
-		SET read = 1
-		WHERE id = ? AND recipient_id = ?
-	`
-		)
-		.run(messageId, userId);
-}
-
 export function markConversationAsRead(userId, otherUserId) {
 	return db
 		.prepare(
