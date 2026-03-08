@@ -10,7 +10,7 @@ export enum CollisionLayer
 	Player	= 1 << 1,	// 2
 	Ball	= 1 << 2,	// 4
 	Wall	= 1 << 3,	// 8
-	Trigger	= 1 << 4	// 16 (for scoring zones)
+	Trigger	= 1 << 4	// 16
 }
 
 export class CollisionComponent implements Component

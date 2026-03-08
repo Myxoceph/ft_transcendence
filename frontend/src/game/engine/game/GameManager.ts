@@ -12,7 +12,7 @@ export interface GameConfig
 {
 	maxScore	: number;
 	ballSpeed	: number;
-	paddleSpeed	: number;
+	paddSpeed	: number;
 }
 
 export class GameManager
@@ -34,7 +34,7 @@ export class GameManager
 		this.config = {
 			maxScore	: 5,
 			ballSpeed	: 6,
-			paddleSpeed	: 8
+			paddSpeed	: 8
 		};
 	}
 

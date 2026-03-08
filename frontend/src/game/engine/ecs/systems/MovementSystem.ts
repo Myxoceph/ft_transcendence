@@ -1,5 +1,5 @@
-import { TransformComponent } from '../components/TransformComponent.js';
-import { VelocityComponent } from '../components/VelocityComponent.js';
+import { TransformComponent	} from '../components/TransformComponent.js';
+import { VelocityComponent	} from '../components/VelocityComponent.js';
 
 import		{ System } from '../core/System.js';
 
@@ -16,13 +16,13 @@ export class MovementSystem extends System
 	{
 		for (const entity of entities)
 		{
-			const velocity	= entity.getComponent<VelocityComponent>	('Velocity');
+			const velocity	= entity.getComponent<VelocityComponent >	('Velocity');
 			const transform	= entity.getComponent<TransformComponent>	('Transform');
 
 			if (!transform || !velocity) continue ;
 
 			const linearDelta	= velocity.linear	.scale(deltaTime);
-			transform.position.addInPlace(linearDelta);
+			transform.position.addInPlace(linearDelta );
 
 			const angularDelta	= velocity.angular	.scale(deltaTime);
 			transform.rotation.addInPlace(angularDelta);

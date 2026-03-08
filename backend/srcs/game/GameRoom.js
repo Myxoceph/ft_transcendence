@@ -180,6 +180,8 @@ export class GameRoom {
 				player1: this.gameState.score.player1,
 				player2: this.gameState.score.player2,
 			},
+
+			countdown: Math.ceil(this.gameState.frozenFor),
 		};
 
 		this.player1.send(message);

@@ -1,34 +1,63 @@
 import { Physics } from './Physics.js';
 
-
-export class GameState {
-	constructor() {
+export class GameState
+{
+	constructor()
+	{
 		this.ARENA_W = 20;
 		this.ARENA_H = 12;
 
-		this.PADDLE_W = 0.5;
-		this.PADDLE_H = 1;
-		this.PADDLE_DEPTH = 3;
-		this.PADDLE_SPEED = 12;
+		this.PADDLE_W		= 0.5;
+		this.PADDLE_H		= 1;
+		this.PADDLE_DEPTH	= 3;
 
-		this.BALL_RADIUS = 0.4;
-		this.BALL_SPEED = 10;
+		this.PADDLE_SPEED	= 12;
 
-		this.maxScore = 3;
+		this.BALL_RADIUS	= 0.4;
+		this.BALL_SPEED		= 10 ;
+
+		this.maxScore	= 3;
+
+		this.frozenFor	= 3;
+
 		this.isGameOver = false;
 
 		this.ballPosition = { x: 0, y: 0.5, z: 0 };
-		this.ballVelocity = this._getBallVelocity();
+		this.ballVelocity = { x: 0, y: 0.0, z: 0 };
+
+		this._pendingBallVelocity = this._getBallVelocity();
+
 		this.paddle1Position = 0;
 		this.paddle2Position = 0;
+
 		this.score = { player1: 0, player2: 0 };
+
+		this._pendingBallVelocity = this._getBallVelocity();
 	}
 
-	update(deltaTime, playerInput) {
-		if (this.isGameOver) return;
+	update(deltaTime, playerInput)
+	{
+		if (this.isGameOver) return ;
 
-		// Sub-step so the ball never moves more than BALL_RADIUS*0.5 per step,
-		// preventing high-speed tunneling through paddles.
+		if (this.frozenFor > 0)
+		{
+			this.frozenFor -= deltaTime;
+
+			if (this.frozenFor <= 0)
+			{
+				this.frozenFor  = 0;
+
+				if (this._pendingBallVelocity)
+				{
+					this.ballVelocity			= this._pendingBallVelocity;
+					this._pendingBallVelocity	= null;
+				}
+			}
+			this._updatePaddles(deltaTime, playerInput);
+
+			return ;
+		}
+
 		const maxStep = this.BALL_RADIUS * 0.5;
 		const speed = Math.hypot(this.ballVelocity.x, this.ballVelocity.z);
 		const steps = Math.max(1, Math.ceil((speed * deltaTime) / maxStep));
@@ -67,26 +96,26 @@ export class GameState {
 		this.ballPosition.z += this.ballVelocity.z * deltaTime;
 	}
 
-	_handlePaddleCollision(ballAABB, paddleAABB, isLeft) {
-		if (!Physics.checkAABBCollision(ballAABB, paddleAABB)) return;
+	_handlePaddleCollision(ballAABB, paddleAABB, isLeft)
+	{
+		if (!Physics.checkAABBCollision(ballAABB, paddleAABB)) return ;
+
+		if ( isLeft && this.ballVelocity.x >= 0) return ;
+		if (!isLeft && this.ballVelocity.x <= 0) return ;
 
 		const normal = Physics.getCollisionNormal(ballAABB, paddleAABB);
-		const dot = this.ballVelocity.x * normal.x + this.ballVelocity.z * normal.z;
-		if (dot <= 0) return;
+		const speed  = Math.hypot(this.ballVelocity.x, this.ballVelocity.y, this.ballVelocity.z);
 
-		const speed = Math.hypot(this.ballVelocity.x, this.ballVelocity.y, this.ballVelocity.z);
-
-		if (Math.abs(normal.x) >= Math.abs(normal.z)) {
-			// ── Front-face hit: classic Pong angle system ──────────────────────────
-			// Normalize hit position on paddle: -1 (top edge) .. 0 (center) .. +1 (bottom edge)
-			const paddleCenterZ  = (paddleAABB.min.z + paddleAABB.max.z) * 0.5;
+		if (Math.abs(normal.x) >= Math.abs(normal.z))
+		{
+			const paddleCenterZ   = (paddleAABB.min.z + paddleAABB.max.z) * 0.5;
 			const paddleHalfDepth = (paddleAABB.max.z - paddleAABB.min.z) * 0.5;
+
 			const hitOffset = Math.max(-1, Math.min(1,
 				(this.ballPosition.z - paddleCenterZ) / paddleHalfDepth
 			));
 
-			// Map offset to angle: center → 0°, edge → ±60°
-			const maxAngle = Math.PI / 3; // 60°
+			const maxAngle = Math.PI / 3;
 			const angle    = hitOffset * maxAngle;
 			const xDir     = isLeft ? 1 : -1;
 
@@ -94,18 +123,21 @@ export class GameState {
 			this.ballVelocity.y = 0;
 			this.ballVelocity.z = Math.sin(angle) * speed;
 
-			// Push ball out of paddle
 			this.ballPosition.x = isLeft
 				? paddleAABB.max.x + this.BALL_RADIUS
 				: paddleAABB.min.x - this.BALL_RADIUS;
-		} else {
-			// ── Side/edge hit: plain reflection ────────────────────────────────────
-			this.ballVelocity = Physics.reflect(this.ballVelocity, normal);
+		}
+		else
+		{
+			this.ballVelocity.z = -this.ballVelocity.z;
 
-			if (normal.z > 0) {
-				this.ballPosition.z = paddleAABB.max.z + this.BALL_RADIUS;
-			} else {
+			if (normal.z > 0)
+			{
 				this.ballPosition.z = paddleAABB.min.z - this.BALL_RADIUS;
+			}
+			else
+			{
+				this.ballPosition.z = paddleAABB.max.z + this.BALL_RADIUS;
 			}
 		}
 
@@ -151,7 +183,9 @@ export class GameState {
 
 	_resetBall() {
 		this.ballPosition = { x: 0, y: 0.5, z: 0 };
-		this.ballVelocity = this._getBallVelocity();
+		this.ballVelocity = { x: 0, y: 0, z: 0 };
+		this._pendingBallVelocity = this._getBallVelocity();
+		this.frozenFor = 3;
 	}
 
 	_getBallVelocity() {
@@ -196,10 +230,12 @@ export class GameState {
 
 	reset() {
 		this.ballPosition = { x: 0, y: 0.5, z: 0 };
-		this.ballVelocity = this._getBallVelocity();
+		this.ballVelocity = { x: 0, y: 0.0, z: 0 };
 		this.paddle1Position = 0;
 		this.paddle2Position = 0;
 		this.score = { player1: 0, player2: 0 };
 		this.isGameOver = false;
+		this.frozenFor = 3;
+		this._pendingBallVelocity = this._getBallVelocity();
 	}
 }

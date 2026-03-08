@@ -15,10 +15,12 @@ export class GameScreen {
 	private isPaused = false;
 	private pauseOverlay: HTMLDivElement | null = null;
 	private matchmakingOverlay: HTMLDivElement | null = null;
+	private countdownOverlay: HTMLDivElement | null = null;
 	private victoryOverlay: HTMLDivElement | null = null;
 	private keyHandler: ((e: KeyboardEvent) => void) | null = null;
 	private pongScoreHandler: ((e: Event) => void) | null = null;
 	private pongGameOverHandler: ((e: Event) => void) | null = null;
+	private pongCountdownHandler: ((e: Event) => void) | null = null;
 	private onlineWaitingHandler: ((e: Event) => void) | null = null;
 	private onlineMatchFoundHandler: ((e: Event) => void) | null = null;
 	private onlineOpponentLeftHandler: ((e: Event) => void) | null = null;
@@ -94,6 +96,9 @@ export class GameScreen {
 			if (isInvite) this.matchmakingOverlay.classList.remove('hidden');
 			gameArea.appendChild(this.matchmakingOverlay);
 		}
+
+		this.countdownOverlay = this.buildCountdownOverlay();
+		gameArea.appendChild(this.countdownOverlay);
 
 		this.element.appendChild(gameArea);
 
@@ -236,6 +241,19 @@ export class GameScreen {
 		};
 		window.addEventListener('pong:gameOver', this.pongGameOverHandler);
 
+		this.pongCountdownHandler = (e: Event) => {
+			const { countdown } = (e as CustomEvent<{ countdown: number }>).detail;
+			if (!this.countdownOverlay) return;
+			const textEl = this.countdownOverlay.querySelector('#countdown-text') as HTMLElement | null;
+			if (countdown > 0) {
+				this.countdownOverlay.classList.remove('hidden');
+				if (textEl) textEl.textContent = String(countdown);
+			} else {
+				this.countdownOverlay.classList.add('hidden');
+			}
+		};
+		window.addEventListener('pong:countdown', this.pongCountdownHandler);
+
 		this.onlineMatchInfoHandler = (e: Event) => {
 			const { opponentId } = (e as CustomEvent<{ opponentId: number | null }>).detail;
 			if (opponentId) this.onlineOpponentId = opponentId;
@@ -371,6 +389,8 @@ export class GameScreen {
 		if (this.pongScoreHandler) window.removeEventListener('pong:score', this.pongScoreHandler);
 		if (this.pongGameOverHandler)
 			window.removeEventListener('pong:gameOver', this.pongGameOverHandler);
+		if (this.pongCountdownHandler)
+			window.removeEventListener('pong:countdown', this.pongCountdownHandler);
 		if (this.onlineWaitingHandler)
 			window.removeEventListener('pong:online:waiting', this.onlineWaitingHandler);
 		if (this.onlineMatchFoundHandler)
@@ -480,6 +500,27 @@ export class GameScreen {
 			variant: 'secondary',
 		});
 		overlay.appendChild(menuBtn.render());
+
+		return overlay;
+	}
+
+	private buildCountdownOverlay(): HTMLDivElement {
+		const overlay = document.createElement('div');
+		overlay.className = [
+			'hidden',
+			'absolute',
+			'inset-0',
+			'flex',
+			'items-center',
+			'justify-center',
+			'pointer-events-none',
+			'z-10',
+		].join(' ');
+
+		const text = document.createElement('div');
+		text.id = 'countdown-text';
+		text.className = 'font-pixel text-8xl text-white neon-glow-text select-none';
+		overlay.appendChild(text);
 
 		return overlay;
 	}
