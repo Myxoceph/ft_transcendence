@@ -60,6 +60,8 @@ const SUBSTEP_THRESHOLD = 0.2;
 const TARGET_FPS		= 60;
 const INPUT_TICK_MS		= 1000 / TARGET_FPS;
 
+const COUNTDOWN_SECS	= 3;
+
 const EV =
 {
 	STOP			: 'pong:stop'		,
@@ -68,6 +70,7 @@ const EV =
 	SCORE			: 'pong:score'		,
 	RESUME			: 'pong:resume'		,
 	GAME_OVER		: 'pong:gameOver'	,
+	COUNTDOWN		: 'pong:countdown'	,
 
 	OL_ERROR		: 'pong:online:error'		,
 	OL_WAITING		: 'pong:online:waiting'		,
@@ -509,20 +512,23 @@ function initGame(
 		ballVelocity.linear.normalize().scaleInPlace(speed * BALL_SPEED_BOOST);
 	});
 
+	let frozenUntil			= 0;
+	let lastCountdownVal	= 0;
+
 	function resetBall(): void
 	{
 		const t = ballEntity.getComponent<TransformComponent>('Transform');
 		const v = ballEntity.getComponent<VelocityComponent >('Velocity' );
 
-		if (t && v)
-		{
-			t.position	.set(0, MESH_Y, 0);
-			v.linear	.set(
-				BALL_SPEED * (Math.random() > 0.5 ? 1 : -1),
-				0,
-				BALL_SPEED * (Math.random() - 0.5)
-			);
-		}
+		if (!t || !v) return ;
+
+		t.position	.set(0, MESH_Y, 0);
+		v.linear	.set(0, 0, 0);
+
+		frozenUntil			= Date.now() + COUNTDOWN_SECS * 1000;
+		lastCountdownVal	= COUNTDOWN_SECS;
+
+		window.dispatchEvent(new CustomEvent(EV.COUNTDOWN, { detail: { countdown: COUNTDOWN_SECS } }));
 	}
 
 	engine.registerUpdateCallback((deltaTime: number) =>
@@ -533,6 +539,40 @@ function initGame(
 			rs?.update(world.getEntities(), deltaTime);
 
 			return ;
+		}
+
+		if (frozenUntil > 0)
+		{
+			const now  = Date.now();
+			const secs = Math.ceil((frozenUntil - now) / 1000);
+
+			if (now >= frozenUntil)
+			{
+				frozenUntil = 0;
+
+				const fv	= ballEntity.getComponent<VelocityComponent>('Velocity');
+
+				if (fv)
+				{
+					fv.linear.set(
+						BALL_SPEED * (Math.random() > 0.5 ? 1 : -1),
+						0,
+						BALL_SPEED * (Math.random() - 0.5)
+					);
+				}
+
+				if (lastCountdownVal !== 0)
+				{
+					lastCountdownVal = 0;
+					window.dispatchEvent(new CustomEvent(EV.COUNTDOWN, { detail: { countdown: 0 } }));
+				}
+			}
+			else if (secs !== lastCountdownVal)
+			{
+				lastCountdownVal = secs;
+
+				window.dispatchEvent(new CustomEvent(EV.COUNTDOWN, { detail: { countdown: secs } }));
+			}
 		}
 
 		const ballVelComp	= ballEntity.getComponent<VelocityComponent>('Velocity');
@@ -643,7 +683,16 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 
 	let opponentName	= 'Opponent';
 
-	let lastState		: { ballX: number; ballZ: number; p1z: number; p2z: number } | null = null;
+	type NetState = { ballX: number; ballZ: number; p1z: number; p2z: number; countdown: number };
+
+	let prevState			: NetState | null = null;
+	let currState			: NetState | null = null;
+
+	let stateInterval		= INPUT_TICK_MS;
+	let lastStateTime		=  0;
+	let lastCountdownVal	= -1;
+
+	const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 	const { paddle1: p1Mesh, paddle2: p2Mesh, ball: ballMesh } = buildArena(scene);
 
@@ -651,11 +700,11 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 
 	const getVerticalInput = (): number =>
 	{
-		const up = pressedKeys.has('w') || pressedKeys.has('W') || pressedKeys.has('ArrowUp'  );
-		const dw = pressedKeys.has('s') || pressedKeys.has('S') || pressedKeys.has('ArrowDown');
+		const pos = pressedKeys.has('a') || pressedKeys.has('A') || pressedKeys.has('ArrowLeft' );
+		const neg = pressedKeys.has('d') || pressedKeys.has('D') || pressedKeys.has('ArrowRight');
 
-		if (up && !dw) return +1;
-		if (dw && !up) return -1;
+		if (pos && !neg) return +1;
+		if (neg && !pos) return -1;
 
 		return 0;
 	};
@@ -673,12 +722,29 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 
 	engine.registerUpdateCallback((_dt: number) =>
 	{
-		if (!lastState) return ;
+		if (!currState) return ;
 
-		ballMesh.position.set(lastState.ballX, MESH_Y, lastState.ballZ);
+		if (currState.countdown > 0)
+		{
+			ballMesh.position.set(0, MESH_Y, 0);
+			p1Mesh.position.z	= currState.p1z;
+			p2Mesh.position.z	= currState.p2z;
+			return ;
+		}
 
-		p1Mesh.position.z = lastState.p1z;
-		p2Mesh.position.z = lastState.p2z;
+		const elapsed	= Date.now() - lastStateTime;
+		const t			= Math.min(elapsed / stateInterval, 1.5);
+
+		const canLerp	= prevState !== null && prevState.countdown === 0;
+
+		ballMesh.position.set(
+			canLerp ? lerp(prevState!.ballX, currState.ballX, t) : currState.ballX,
+			MESH_Y,
+			canLerp ? lerp(prevState!.ballZ, currState.ballZ, t) : currState.ballZ,
+		);
+
+		p1Mesh.position.z = canLerp ? lerp(prevState!.p1z, currState.p1z, t) : currState.p1z;
+		p2Mesh.position.z = canLerp ? lerp(prevState!.p2z, currState.p2z, t) : currState.p2z;
 	});
 
 	const ws = new WebSocket(`wss://${window.location.host}/ws?token=${token}`);
@@ -710,7 +776,7 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 		inputTick = setInterval(() =>
 		{
 			if (ws.readyState === WebSocket.OPEN && myPlayerNumber !== null)
-				ws.send(JSON.stringify({ type: 'input', vertical: getVerticalInput() }));
+				ws.send(JSON.stringify({ type: 'input', vertical: getVerticalInput() * (myPlayerNumber === 2 ? -1 : 1) }));
 
 		}, INPUT_TICK_MS);
 	};
@@ -755,8 +821,8 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 							{
 								position: 'bot',
 								config	: isP1
-									? { leftKey: 'w', leftCode: 'KeyW', rightKey: 's', rightCode: 'KeyS' }
-									: { leftKey: 's', leftCode: 'KeyS', rightKey: 'w', rightCode: 'KeyW' },
+							? { leftKey: 'a', leftCode: 'KeyA', rightKey: 'd', rightCode: 'KeyD' }
+							: { leftKey: 'd', leftCode: 'KeyD', rightKey: 'a', rightCode: 'KeyA' },
 							},
 						]);
 
@@ -781,16 +847,36 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 					break ;
 
 				case 'game_state':
-					lastState =
 					{
-						ballX	: msg.ball.position.x,
-						ballZ	: msg.ball.position.z,
+						const now	= Date.now();
 
-						p1z		: msg.paddle1.z,
-						p2z		: msg.paddle2.z,
-					};
-					emitScore(1, msg.score.player1);
-					emitScore(2, msg.score.player2);
+						if (lastStateTime > 0)
+							stateInterval = Math.max(8, now - lastStateTime);
+
+						lastStateTime	= now;
+
+						prevState		= currState;
+						currState		=
+						{
+							ballX		: msg.ball.position.x,
+							ballZ		: msg.ball.position.z,
+							p1z			: msg.paddle1.z,
+							p2z			: msg.paddle2.z,
+							countdown	: (msg.countdown as number) ?? 0,
+						};
+
+						emitScore(1, msg.score.player1);
+						emitScore(2, msg.score.player2);
+						{
+							const cd = currState.countdown;
+
+							if (cd !== lastCountdownVal)
+							{
+								lastCountdownVal = cd;
+								window.dispatchEvent(new CustomEvent(EV.COUNTDOWN, { detail: { countdown: cd } }));
+							}
+						}
+					}
 					break ;
 
 				case 'game_over':
@@ -809,9 +895,6 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 					window.removeEventListener(EV.OL_PLAYER_READY, onPlayerReady);
 					break ;
 				}
-
-				case 'goal_scored':
-					break; // skor game_state ile güncelleniyor
 
 				case 'opponent_disconnected':
 					window.dispatchEvent(new CustomEvent(EV.OL_OPPONENT_LEFT));
