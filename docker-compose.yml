@@ -1,0 +1,22 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: transcendence_app
+    env_file:
+      - .env
+    ports:
+      - "3000:4000"
+    volumes:
+      - ./backend/srcs/db:/app/backend/srcs/db
+      - ./backend/uploads:/app/backend/uploads
+      - ./backend/certs:/app/backend/certs
+    networks:
+      - transcendence_net
+    restart: always
+
+networks:
+  transcendence_net:
+    driver: bridge
+    name: transcendence_network
