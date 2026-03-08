@@ -2,32 +2,52 @@ NAME = transcendence
 
 COMPOSE = docker-compose
 
-DIR_DB = backend/srcs/db
-DIR_UPLOADS = backend/uploads/avatars
+DIR_CERTS = backend/certs
+
+DIR_DB = backend/srcs/db/transcendence*
 
 all: setup up
 
 setup:
-	@mkdir -p $(DIR_DB)
-	@chmod 777 $(DIR_DB)
-	@mkdir -p $(DIR_UPLOADS)
-	@chmod 777 $(DIR_UPLOADS)
 	@if [ ! -f .env ]; then \
-		cp .env.example .env; \
-		echo "DIKKAT: .env dosyasi olusturuldu. Lutfen icerigindeki sifreleri ayarlayin!"; \
+		echo "No .env file found"; \
+		exit 1; \
 	fi
+	echo "Setting up directories and permissions..."
+	@mkdir -p $(DIR_CERTS)
+	@chmod 777 $(DIR_CERTS)
+	echo "Directories created and permissions set."
+	@if [ ! -f $(DIR_CERTS)/cert.pem ]; then \
+		echo "Generating SSL certificates..."; \
+		openssl req -x509 -newkey rsa:2048 -nodes \
+		-keyout $(DIR_CERTS)/key.pem -out $(DIR_CERTS)/cert.pem \
+		-days 365 \
+		-subj "/C=TR/ST=Kocaeli/L=Gebze/O=ft_transcendence/CN=localhost"; \
+		echo "SSL certificates generated."; \
+	fi
+	@chmod 644 $(DIR_CERTS)/key.pem
+	@chmod 644 $(DIR_CERTS)/cert.pem
 
-up: setup
-	$(COMPOSE) up --build -d
+up:
+	@echo "Starting services with Docker Compose..."
+	@$(COMPOSE) up --build -d
+	@echo "Services started."
 
 down:
-	$(COMPOSE) down
+	@echo "Stopping services with Docker Compose..."
+	@$(COMPOSE) down
+	@echo "Services stopped."
 
 clean: down
-	docker system prune -f
+	@echo "Cleaning up Docker resources..."
+	@docker system prune -f
+	@echo "Docker resources cleaned up."
 
 fclean: clean
-	docker system prune -a --volumes -f
+	@echo "Removing all stopped containers, networks, images, and volumes..."
+	@docker system prune -a --volumes -f
+	@rm -rf $(DIR_CERTS) $(DIR_DB)
+	@echo "Cleanup complete."
 
 re: fclean all
 
