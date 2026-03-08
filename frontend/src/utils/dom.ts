@@ -60,6 +60,15 @@ export function removeClasses(el: HTMLElement, ...classes: string[]): void {
 	classes.flatMap((c) => c.trim().split(/\s+/)).forEach((c) => el.classList.remove(c));
 }
 
+export function escapeHtml(str: string): string {
+	return str
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&#39;');
+}
+
 export function validateAlias(alias: string): string | null {
 	const trimmed = alias.trim();
 	if (trimmed.length < 3) return 'Minimum 3 characters';

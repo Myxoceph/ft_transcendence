@@ -15,6 +15,7 @@ import type {
 	TournamentCancelledEvent,
 } from '../utils/ChatService.js';
 import { apiGetFriends } from '../utils/api.js';
+import { escapeHtml } from '../utils/dom.js';
 
 type Phase = 'create' | 'lobby' | 'bracket';
 
@@ -615,7 +616,7 @@ export class TournamentOnlineScreen {
         <span class="text-4xl">🏆</span>
         <div class="flex flex-col gap-1">
           <div class="font-pixel text-[8px] text-yellow-500 uppercase tracking-widest">${i18n.t('tournament_champion_label')}</div>
-          <div class="font-pixel text-base text-yellow-200 uppercase tracking-widest">${t.championUsername}</div>
+          <div class="font-pixel text-base text-yellow-200 uppercase tracking-widest">${escapeHtml(t.championUsername)}</div>
           <div class="font-pixel text-[7px] text-yellow-700 uppercase tracking-wide">${i18n.t('tournament_title')} #${t.id} ${i18n.t('tournament_complete')}</div>
         </div>
       `;
@@ -634,7 +635,7 @@ export class TournamentOnlineScreen {
 			const info = document.createElement('div');
 			info.innerHTML = `
         <div class="font-pixel text-[8px] text-green-400 tracking-widest animate-pulse">${i18n.t('tournament_match_ready')}</div>
-        <div class="font-pixel text-sm text-green-200 mt-1 tracking-widest">${i18n.t('tournament_vs')} ${pmt.opponentName.toUpperCase()}</div>
+        <div class="font-pixel text-sm text-green-200 mt-1 tracking-widest">${i18n.t('tournament_vs')} ${escapeHtml(pmt.opponentName).toUpperCase()}</div>
       `;
 
 			const playBtn = this._makePrimaryBtn(i18n.t('tournament_play_now'), () => {

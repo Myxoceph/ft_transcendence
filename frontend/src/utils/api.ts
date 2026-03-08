@@ -376,4 +376,3 @@ export async function apiGetUserTournamentHistory(
 ): Promise<{ tournament_history: TournamentHistoryEntry[] }> {
 	return request(`/users/${userId}/tournament-history`);
 }
-
