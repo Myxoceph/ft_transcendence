@@ -564,7 +564,7 @@ export class TournamentOnlineScreen {
 				this.router.navigate('/menu');
 			});
 
-			const canStart = t.participants.length >= 2;
+			const canStart = t.participants.length === t.size;
 			const startBtn = this._makePrimaryBtn(
 				canStart
 					? i18n.t('tournament_start')
