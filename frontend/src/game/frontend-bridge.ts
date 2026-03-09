@@ -140,14 +140,9 @@ interface BootResult
 
 function bootEngine(mobileAlpha = Math.PI): BootResult | null
 {
-	const canvas = document.getElementById(CANVAS_ID) as HTMLCanvasElement | null;
-	if  (!canvas)
-	{
-		console.error('[PongBridge] #GameCanvas not found!');
-		return null;
-	}
+	let engine : GameEngine;
 
-	const engine		= new GameEngine	({ canvasId: CANVAS_ID, antialias: true, targetFPS: TARGET_FPS });
+	engine		= new GameEngine	({ canvasId: CANVAS_ID, antialias: true, targetFPS: TARGET_FPS });
 
 	engineInstance		= engine;
 
@@ -161,7 +156,7 @@ function bootEngine(mobileAlpha = Math.PI): BootResult | null
 	else
 		sceneManager.setupDefaultCamera			();
 
-	return { engine, sceneManager, scene: sceneManager.getScene(), mobile, canvas };
+	return { engine, sceneManager, scene: sceneManager.getScene(), mobile, canvas: engine.getCanvas() };
 }
 
 // ─── Send score to UI ────────────────────────────────────────────────────────
@@ -404,8 +399,6 @@ function initGame(
 				true
 			)
 		);
-
-		entity.addComponent(new VelocityComponent());
 
 		return entity;
 	}
