@@ -79,10 +79,10 @@ export class GameScreen {
 		this.canvas = document.createElement('canvas');
 		this.canvas.id = 'gameCanvas';
 		if (isMobile()) {
-			this.canvas.className = 'max-w-full max-h-full block';
+			this.canvas.className = 'w-full max-h-full block';
 			this.canvas.style.aspectRatio = '3 / 5';
 		} else {
-			this.canvas.className = 'max-w-full max-h-full block';
+			this.canvas.className = 'h-full max-w-full block';
 			this.canvas.style.aspectRatio = '5 / 3';
 		}
 		this.canvas.setAttribute('aria-label', i18n.t('game_canvas_label'));
