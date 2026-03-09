@@ -84,7 +84,7 @@ export default async function googleAuthRoutes(fastify) {
 		}
 
 		const token = jwt.sign({ id: user.id, email: user.email }, process.env.JWT_SECRET, {
-			expiresIn: '1h',
+			expiresIn: '24h',
 		});
 
 		reply.redirect(`${process.env.FRONTEND_URL ?? 'https://localhost:4000'}?token=${token}`);
