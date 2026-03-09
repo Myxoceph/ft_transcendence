@@ -912,6 +912,9 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 					break ;
 
 				case 'tournament_cancelled':
+				case 'tournament_bracket_update':
+				case 'tournament_finished':
+				case 'tournament_match_ready':
 					window.dispatchEvent(new CustomEvent(`pong:ws:${msg.type}`, { detail: msg }));
 					break ;
 			}
@@ -935,6 +938,8 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 		doCleanup();
 	};
 
+	let cleanupFired = false;
+
 	function doCleanup()
 	{
 		if (inputTick)
@@ -947,6 +952,11 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 		window.removeEventListener(EV.OL_PLAYER_READY, onPlayerReady);
 
 		if (ws.readyState !== WebSocket.CLOSED && ws.readyState !== WebSocket.CLOSING) ws.close();
+
+		if (!cleanupFired) {
+			cleanupFired = true;
+			window.dispatchEvent(new CustomEvent('pong:game:cleanup'));
+		}
 	}
 
 	onlineWsCleanup = doCleanup;

@@ -24,6 +24,8 @@ const pendingInviteRooms = new Map();
 const pendingRematches = new Map();
 
 const activeTournaments = new Map();
+const recentlyFinishedTournaments = new Map();
+const FINISHED_TOURNAMENT_TTL_MS = 10 * 60 * 1000;
 
 export default async function wsRoutes(fastify) {
 	fastify.decorate('websocketClients', connectedUsers);
@@ -103,6 +105,31 @@ export default async function wsRoutes(fastify) {
 					}));
 				} catch (_) { /* ignore */ }
 				break;
+			}
+		}
+
+		const inNewActiveTournament = [...activeTournaments.values()].some(
+			(mgr) => mgr.status === 'active' && mgr.participants.has(userId)
+		);
+		if (!inNewActiveTournament) {
+			// Iterate newest-first so the most recent finished tournament is found first
+			const ftEntries = [...recentlyFinishedTournaments.entries()].reverse();
+			for (const [, ft] of ftEntries) {
+				if (ft.participantIds.has(userId)) {
+					try {
+						socket.send(JSON.stringify({
+							type: 'tournament_bracket_update',
+							tournament: ft.tournament,
+						}));
+						socket.send(JSON.stringify({
+							type: 'tournament_finished',
+							tournamentId: ft.tournamentId,
+							champion: ft.champion,
+							championUsername: ft.championUsername,
+						}));
+					} catch (_) { /* ignore */ }
+					break;
+				}
 			}
 		}
 
@@ -832,11 +859,23 @@ function handleTournamentMatchResult(tournamentId, matchId, result) {
 
 	if (manager.finished) {
 		const champion = manager.champion;
+		const championUsername = manager.participants.get(champion)?.username ?? 'Unknown';
+		const finishedTournamentData = {
+			tournamentId: manager.id,
+			champion,
+			championUsername,
+			tournament: manager.toPublicJSON(),
+			participantIds: new Set(manager.participants.keys()),
+			expiry: Date.now() + FINISHED_TOURNAMENT_TTL_MS,
+		};
+		recentlyFinishedTournaments.set(manager.id, finishedTournamentData);
+		setTimeout(() => recentlyFinishedTournaments.delete(manager.id), FINISHED_TOURNAMENT_TTL_MS);
+
 		broadcastToTournament(manager, {
 			type: 'tournament_finished',
 			tournamentId: manager.id,
 			champion,
-			championUsername: manager.participants.get(champion)?.username ?? 'Unknown',
+			championUsername,
 		});
 		try {
 			dbFinishTournament(manager.id, champion);

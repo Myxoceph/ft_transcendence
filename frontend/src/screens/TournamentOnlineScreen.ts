@@ -97,21 +97,22 @@ export class TournamentOnlineScreen {
 	private _onWsBracketUpdate = (e: Event): void => {
 		const data = (e as CustomEvent).detail;
 		state.set('onlineTournament', data.tournament);
+		this._clearStalePendingMatch(data.tournament);
 		if (this.phase === 'bracket') this._render();
 	};
 
 	private _onWsFinished = (e: Event): void => {
 		const data = (e as CustomEvent).detail;
 		const existing = state.get('onlineTournament');
-		if (existing) {
+		if (existing && (data.tournamentId == null || data.tournamentId === existing.id)) {
 			state.set('onlineTournament', {
 				...existing,
 				...data.tournament,
 				finished: true,
 				championUsername: data.championUsername,
 			});
+			if (this.phase === 'bracket') this._render();
 		}
-		if (this.phase === 'bracket') this._render();
 	};
 
 	private _onWsMatchReady = (e: Event): void => {
@@ -176,14 +177,16 @@ export class TournamentOnlineScreen {
 			'tournament_bracket_update',
 			(data) => {
 				state.set('onlineTournament', data.tournament);
+				this._clearStalePendingMatch(data.tournament);
 				if (this.phase === 'bracket') this._render();
 			}
 		);
 
 		this._unsubFinished = ChatService.on<TournamentFinishedEvent>(
 			'tournament_finished',
-			(_data) => {
-				if (this.phase === 'bracket') this._render();
+			(data) => {
+				const t = state.get('onlineTournament');
+				if (t && data.tournamentId === t.id && this.phase === 'bracket') this._render();
 			}
 		);
 
@@ -232,6 +235,16 @@ export class TournamentOnlineScreen {
 		window.removeEventListener('pong:ws:tournament_finished', this._onWsFinished);
 		window.removeEventListener('pong:ws:tournament_match_ready', this._onWsMatchReady);
 		window.removeEventListener('pong:ws:tournament_cancelled', this._onWsCancelled);
+	}
+
+	private _clearStalePendingMatch(tournament: OnlineTournamentState): void {
+		if (!this._pendingMatchReady || !tournament.bracket) return;
+		const allMatches = tournament.bracket.flat();
+		const match = allMatches.find((m) => m.id === this._pendingMatchReady!.matchId);
+		if (match?.played) {
+			this._pendingMatchReady = null;
+			state.set('tournamentMatch', null);
+		}
 	}
 
 	private _render(): void {
@@ -624,7 +637,11 @@ export class TournamentOnlineScreen {
 			setTimeout(() => this.element.scrollTo({ top: 0, behavior: 'smooth' }), 50);
 		}
 
-		if (this._pendingMatchReady) {
+		if (this._pendingMatchReady && (() => {
+			const allMatches = t.bracket?.flat() ?? [];
+			const m = allMatches.find((m) => m.id === this._pendingMatchReady!.matchId);
+			return !m?.played;
+		})()) {
 			const pmt = this._pendingMatchReady;
 			const banner = document.createElement('div');
 			banner.className = [
