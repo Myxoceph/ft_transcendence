@@ -665,7 +665,7 @@ function initGame(
 
 	isInitialized = true;
 
-	console.log(`[PongBridge] ▶ Oyun başladı: ${player1Name} vs ${player2Name}`);
+	console.log(`[PongBridge] ▶ Game started: ${player1Name} vs ${player2Name}`);
 }
 
 // ─── Online Mode ─────────────────────────────────────────────────────────────
@@ -966,7 +966,7 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 
 	isInitialized = true;
 
-	console.log(`[PongBridge] 🌐 Online oyun: ${playerName}`);
+	console.log(`[PongBridge] 🌐 Online game: ${playerName}`);
 }
 
 // ─── UI Event ────────────────────────────────────────────────────────────────
@@ -1015,4 +1015,4 @@ window.addEventListener(EV.RESUME, () =>
 
 window.addEventListener(EV.STOP, resetSession);
 
-console.log('[PongBridge] Hazır — pong:start eventi bekleniyor.');
+console.log('[PongBridge] Ready — waiting for pong:start event.');
