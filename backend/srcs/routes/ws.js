@@ -755,9 +755,9 @@ function handleTournamentStart(userId, tournamentId) {
 		);
 		return;
 	}
-	if (manager.participantCount < 2) {
+	if (manager.participantCount !== manager.size) {
 		socket?.send(
-			JSON.stringify({ type: 'tournament_error', message: 'Need at least 2 players to start' })
+			JSON.stringify({ type: 'tournament_error', message: `Need exactly ${manager.size} players to start (currently ${manager.participantCount})` })
 		);
 		return;
 	}

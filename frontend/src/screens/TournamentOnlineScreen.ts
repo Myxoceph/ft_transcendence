@@ -14,7 +14,8 @@ import type {
 	TournamentFinishedEvent,
 	TournamentCancelledEvent,
 } from '../utils/ChatService.js';
-import { apiGetFriends } from '../utils/api.js';
+import { apiGetFriends, apiGetMyTournamentHistory } from '../utils/api.js';
+import type { TournamentHistoryEntry } from '../utils/api.js';
 import { escapeHtml } from '../utils/dom.js';
 
 type Phase = 'create' | 'lobby' | 'bracket';
@@ -322,7 +323,111 @@ export class TournamentOnlineScreen {
 
 		btnRow.append(cancelBtn, createBtn);
 		wrap.appendChild(btnRow);
+
+		wrap.appendChild(this._buildHistorySection());
+
 		this.element.appendChild(wrap);
+	}
+
+	private _buildHistorySection(): HTMLDivElement {
+		const section = document.createElement('div');
+		section.className = 'border-4 border-purple-800 bg-[#0e0618] p-4 flex flex-col gap-3';
+
+		const title = document.createElement('div');
+		title.className = 'font-pixel text-[8px] text-purple-500 tracking-widest';
+		title.textContent = i18n.t('tournament_history_title');
+		section.appendChild(title);
+
+		const listEl = document.createElement('div');
+		listEl.className = 'flex flex-col gap-2 max-h-64 overflow-y-auto';
+		listEl.innerHTML = `<span class="font-pixel text-[8px] text-purple-700">${i18n.t('tournament_creating')}</span>`;
+		section.appendChild(listEl);
+
+		apiGetMyTournamentHistory()
+			.then(({ tournament_history }) => {
+				listEl.innerHTML = '';
+				if (tournament_history.length === 0) {
+					listEl.innerHTML = `<span class="font-pixel text-[8px] text-purple-700">${i18n.t('tournament_history_empty')}</span>`;
+					return;
+				}
+				tournament_history.forEach((entry) => {
+					listEl.appendChild(this._historyCard(entry));
+				});
+			})
+			.catch(() => {
+				listEl.innerHTML = `<span class="font-pixel text-[8px] text-red-500">${i18n.t('tournament_history_error')}</span>`;
+			});
+
+		return section;
+	}
+
+	private _historyCard(entry: TournamentHistoryEntry): HTMLDivElement {
+		const isFinished = entry.tournament_status === 'finished';
+		const me = state.get('authUser');
+		const isChampion = isFinished && entry.winner_id === me?.id;
+
+		const card = document.createElement('div');
+		card.className = [
+			'flex items-center justify-between gap-3 px-3 py-2.5',
+			'border-2',
+			isChampion
+				? 'border-yellow-600 bg-yellow-900/15'
+				: 'border-purple-700 bg-purple-900/20',
+		].join(' ');
+
+		const left = document.createElement('div');
+		left.className = 'flex flex-col gap-0.5 min-w-0';
+
+		const nameRow = document.createElement('div');
+		nameRow.className = 'flex items-center gap-2';
+
+		if (isChampion) {
+			const trophy = document.createElement('span');
+			trophy.className = 'text-yellow-400 text-[10px] flex-shrink-0';
+			trophy.textContent = '🏆';
+			nameRow.appendChild(trophy);
+		}
+
+		const name = document.createElement('span');
+		name.className = [
+			'font-pixel text-[9px] tracking-wide truncate',
+			isChampion ? 'text-yellow-200' : 'text-purple-200',
+		].join(' ');
+		name.textContent = escapeHtml(entry.tournament_name).toUpperCase();
+		nameRow.appendChild(name);
+		left.appendChild(nameRow);
+
+		const meta = document.createElement('div');
+		meta.className = 'font-pixel text-[7px] text-purple-600 tracking-wide';
+		const parts: string[] = [];
+		parts.push(`${entry.max_players}P`);
+		if (isFinished && entry.winner_username) {
+			parts.push(`${i18n.t('tournament_history_winner')}: ${escapeHtml(entry.winner_username)}`);
+		}
+		if (entry.placement) {
+			parts.push(`#${entry.placement}`);
+		}
+		if (entry.finished_at) {
+			parts.push(new Date(entry.finished_at).toLocaleDateString());
+		} else if (entry.created_at) {
+			parts.push(new Date(entry.created_at).toLocaleDateString());
+		}
+		meta.textContent = parts.join(' · ');
+		left.appendChild(meta);
+
+		const right = document.createElement('div');
+		right.className = [
+			'font-pixel text-[7px] tracking-widest flex-shrink-0 px-2 py-1 border',
+			isFinished
+				? 'border-purple-700 text-purple-500'
+				: 'border-yellow-700 text-yellow-600',
+		].join(' ');
+		right.textContent = isFinished
+			? i18n.t('tournament_history_finished')
+			: i18n.t('tournament_history_active');
+
+		card.append(left, right);
+		return card;
 	}
 
 
@@ -459,7 +564,7 @@ export class TournamentOnlineScreen {
 				this.router.navigate('/menu');
 			});
 
-			const canStart = t.participants.length >= 2;
+			const canStart = t.participants.length === t.size;
 			const startBtn = this._makePrimaryBtn(
 				canStart
 					? i18n.t('tournament_start')
