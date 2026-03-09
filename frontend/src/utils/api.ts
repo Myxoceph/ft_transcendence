@@ -46,8 +46,9 @@ export interface ApiError {
 }
 
 async function request<T>(path: string, options: RequestInit = {}, withAuth = true): Promise<T> {
+	const isFormData = options.body instanceof FormData;
 	const headers: Record<string, string> = {
-		...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+		...(options.body !== undefined && !isFormData ? { 'Content-Type': 'application/json' } : {}),
 		...((options.headers as Record<string, string>) ?? {}),
 	};
 

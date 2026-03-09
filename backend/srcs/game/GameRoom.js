@@ -249,13 +249,20 @@ export class GameRoom {
 
 		// Award the win to the remaining player
 		if (remainingPlayer && disconnectedPlayer) {
-			this.onMatchResult?.({
-				player1Id: parseInt(remainingPlayer.id),
-				player2Id: parseInt(disconnectedPlayer.id),
-				player1Score: this.gameState.score[remainingPlayer.playerN === 1 ? 'player1' : 'player2'],
-				player2Score: this.gameState.score[disconnectedPlayer.playerN === 1 ? 'player1' : 'player2'],
-				winnerId: parseInt(remainingPlayer.id),
-			});
+			const winnerId = parseInt(remainingPlayer.id);
+			const loserId = parseInt(disconnectedPlayer.id);
+			if (!isNaN(winnerId) && !isNaN(loserId)) {
+				this.onMatchResult?.({
+					player1Id: winnerId,
+					player2Id: loserId,
+					player1Score: this.gameState.score[remainingPlayer.playerN === 1 ? 'player1' : 'player2'],
+					player2Score: this.gameState.score[disconnectedPlayer.playerN === 1 ? 'player1' : 'player2'],
+					winnerId,
+				});
+			}
+		} else if (!remainingPlayer && disconnectedPlayer) {
+			// Both players disconnected — no winner
+			console.log(`Room ${this.id}: both players disconnected, no result recorded`);
 		}
 
 		this._finalizeGame();

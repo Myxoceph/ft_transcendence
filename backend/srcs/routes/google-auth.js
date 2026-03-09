@@ -64,7 +64,7 @@ export default async function googleAuthRoutes(fastify) {
 		if (!user) {
 			const result = createUser({
 				email,
-				passwordHash: '',
+				passwordHash: null,
 				username: null,
 				avatarUrl: '/avatars/00000000-0000-0000-0000-000000000000.jpg',
 			});

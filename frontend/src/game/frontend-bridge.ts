@@ -14,6 +14,8 @@ import { InputSystem						} from './engine/ecs/systems/InputSystem.js'	;
 import { GameManager						} from './engine/game/GameManager.js'		;
 import { GameStateManager					} from './engine/game/GameStateManager.js'	;
 
+import { ChatService						} from '../utils/ChatService.js';
+
 import { GameEngine							} from './engine/core/GameEngine.js'	;
 import { SceneManager						} from './engine/render/SceneManager.js';
 import { CollisionDetection					} from './engine/physics/CollisionDetection.js';
@@ -670,7 +672,7 @@ function initGame(
 
 // ─── Online Mode ─────────────────────────────────────────────────────────────
 
-function initOnlineGame(playerName: string, token: string, inviteRoomId?: string): void
+function initOnlineGame(playerName: string, _token: string, inviteRoomId?: string): void
 {
 	resetSession();
 
@@ -747,196 +749,191 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 		p2Mesh.position.z = canLerp ? lerp(prevState!.p2z, currState.p2z, t) : currState.p2z;
 	});
 
-	const ws = new WebSocket(`wss://${window.location.host}/ws?token=${token}`);
+	/* ── Use the shared ChatService WebSocket instead of opening a second one ── */
+
+	const unsubs: (() => void)[] = [];
 
 	let inputTick: ReturnType<typeof setInterval> | null = null;
 
 	const onPlayerReady = () =>
 	{
-		if (ws.readyState === WebSocket.OPEN)
+		if (ChatService.isConnected())
 		{
-			ws.send(JSON.stringify({ type: 'player_ready' }));
+			ChatService.sendRaw({ type: 'player_ready' });
 		}
 	};
 	window.addEventListener(EV.OL_PLAYER_READY, onPlayerReady);
 
-	ws.onopen = () =>
+	/* Send initial game action once ChatService is confirmed open */
+	const startGame = () =>
 	{
 		if (inviteRoomId)
 		{
-			ws.send(JSON.stringify({ type: 'join_room', roomId: inviteRoomId }));
+			ChatService.sendRaw({ type: 'join_room', roomId: inviteRoomId });
 		}
 		else
 		{
-			ws.send(JSON.stringify({ type: 'find_match' }));
-
+			ChatService.sendRaw({ type: 'find_match' });
 			window.dispatchEvent(new CustomEvent(EV.OL_WAITING));
 		}
 
 		inputTick = setInterval(() =>
 		{
-			if (ws.readyState === WebSocket.OPEN && myPlayerNumber !== null)
-				ws.send(JSON.stringify({ type: 'input', vertical: getVerticalInput() * (myPlayerNumber === 2 ? -1 : 1) }));
-
+			if (ChatService.isConnected() && myPlayerNumber !== null)
+				ChatService.sendRaw({ type: 'input', vertical: getVerticalInput() * (myPlayerNumber === 2 ? -1 : 1) });
 		}, INPUT_TICK_MS);
 	};
 
-	ws.onmessage = (ev: MessageEvent) =>
+	if (ChatService.isConnected())
 	{
-		try
+		startGame();
+	}
+	else
+	{
+		const off = ChatService.on('connected', () => { off(); startGame(); });
+		unsubs.push(off);
+	}
+
+	/* ── Game event listeners via ChatService ── */
+
+	unsubs.push(ChatService.on('match_found', (msg: any) =>
+	{
+		opponentName	= msg.opponentName ?? 'Opponent';
+		myPlayerNumber	= msg.playerNumber as 1 | 2;
+
 		{
-			const msg = JSON.parse(ev.data as string);
+			const cam = sceneManager.getCamera();
 
-			switch (msg.type)
+			if   (cam)
 			{
-				case 'welcome':
-					break ;
+				const alpha = myPlayerNumber === 1 ? Math.PI : 0;
 
-				case 'match_found':
-					opponentName	= msg.opponentName ?? 'Opponent';
-					myPlayerNumber	= msg.playerNumber as 1 | 2;
+				cam.alpha = alpha;
 
-					{
-						const cam = sceneManager.getCamera();
-
-						if   (cam)
-						{
-							const alpha = myPlayerNumber === 1 ? Math.PI : 0;
-
-							cam.alpha = alpha;
-
-							cam.lowerAlphaLimit = alpha;
-							cam.upperAlphaLimit = alpha;
-						}
-					}
-
-					if (onlineMobile)
-					{
-						touchControlsInstance?.dispose();
-
-						const isP1 = myPlayerNumber === 1;
-
-						touchControlsInstance = new TouchControls
-						([
-							{
-								position: 'bot',
-								config	: isP1
-							? { leftKey: 'a', leftCode: 'KeyA', rightKey: 'd', rightCode: 'KeyD' }
-							: { leftKey: 'd', leftCode: 'KeyD', rightKey: 'a', rightCode: 'KeyA' },
-							},
-						]);
-
-						if (canvas.parentElement) touchControlsInstance.mount(canvas.parentElement);
-					}
-
-					window.dispatchEvent(
-						new CustomEvent(EV.OL_MATCH_FOUND,
-						{
-							detail: {
-								playerNumber: myPlayerNumber,
-
-								opponentName,
-								opponentId	: msg.opponentId ?? null,
-							},
-						})
-					);
-					break ;
-
-				case 'both_ready':
-					window.dispatchEvent(new CustomEvent(EV.OL_BOTH_READY));
-					break ;
-
-				case 'game_state':
-					{
-						const now	= Date.now();
-
-						if (lastStateTime > 0)
-							stateInterval = Math.max(8, now - lastStateTime);
-
-						lastStateTime	= now;
-
-						prevState		= currState;
-						currState		=
-						{
-							ballX		: msg.ball.position.x,
-							ballZ		: msg.ball.position.z,
-							p1z			: msg.paddle1.z,
-							p2z			: msg.paddle2.z,
-							countdown	: (msg.countdown as number) ?? 0,
-						};
-
-						emitScore(1, msg.score.player1);
-						emitScore(2, msg.score.player2);
-						{
-							const cd = currState.countdown;
-
-							if (cd !== lastCountdownVal)
-							{
-								lastCountdownVal = cd;
-								window.dispatchEvent(new CustomEvent(EV.COUNTDOWN, { detail: { countdown: cd } }));
-							}
-						}
-					}
-					break ;
-
-				case 'game_over':
-				{
-					const p1Name = myPlayerNumber === 1 ? playerName : opponentName;
-					const p2Name = myPlayerNumber === 2 ? playerName : opponentName;
-					emitGameOver(msg.winner === 1 ? p1Name : p2Name);
-
-					if (inputTick)
-					{
-						clearInterval(inputTick);
-						inputTick = null;
-					}
-					window.removeEventListener('keyup'	, onKU);
-					window.removeEventListener('keydown', onKD);
-					window.removeEventListener(EV.OL_PLAYER_READY, onPlayerReady);
-					break ;
-				}
-
-				case 'opponent_disconnected':
-					window.dispatchEvent(new CustomEvent(EV.OL_OPPONENT_LEFT));
-					doCleanup			();
-					break ;
-
-				case 'error':
-					console.error('[OnlineGame]', msg.message);
-
-					window.dispatchEvent
-					(
-						new CustomEvent('pong:online:error', { detail: { message: msg.message } })
-					);
-					doCleanup();
-					break ;
-
-				case 'tournament_cancelled':
-				case 'tournament_bracket_update':
-				case 'tournament_finished':
-				case 'tournament_match_ready':
-					window.dispatchEvent(new CustomEvent(`pong:ws:${msg.type}`, { detail: msg }));
-					break ;
+				cam.lowerAlphaLimit = alpha;
+				cam.upperAlphaLimit = alpha;
 			}
 		}
-		catch (e)
-		{
-			console.error('[OnlineGame] parse error:', e);
-		}
-	};
 
-	ws.onclose = () =>
+		if (onlineMobile)
+		{
+			touchControlsInstance?.dispose();
+
+			const isP1 = myPlayerNumber === 1;
+
+			touchControlsInstance = new TouchControls
+			([
+				{
+					position: 'bot',
+					config	: isP1
+				? { leftKey: 'a', leftCode: 'KeyA', rightKey: 'd', rightCode: 'KeyD' }
+				: { leftKey: 'd', leftCode: 'KeyD', rightKey: 'a', rightCode: 'KeyA' },
+				},
+			]);
+
+			if (canvas.parentElement) touchControlsInstance.mount(canvas.parentElement);
+		}
+
+		window.dispatchEvent(
+			new CustomEvent(EV.OL_MATCH_FOUND,
+			{
+				detail: {
+					playerNumber: myPlayerNumber,
+
+					opponentName,
+					opponentId	: msg.opponentId ?? null,
+				},
+			})
+		);
+	}));
+
+	unsubs.push(ChatService.on('both_ready', () =>
 	{
+		window.dispatchEvent(new CustomEvent(EV.OL_BOTH_READY));
+	}));
+
+	unsubs.push(ChatService.on('game_state', (msg: any) =>
+	{
+		const now	= Date.now();
+
+		if (lastStateTime > 0)
+			stateInterval = Math.max(8, now - lastStateTime);
+
+		lastStateTime	= now;
+
+		prevState		= currState;
+		currState		=
+		{
+			ballX		: msg.ball.position.x,
+			ballZ		: msg.ball.position.z,
+			p1z			: msg.paddle1.z,
+			p2z			: msg.paddle2.z,
+			countdown	: (msg.countdown as number) ?? 0,
+		};
+
+		emitScore(1, msg.score.player1);
+		emitScore(2, msg.score.player2);
+		{
+			const cd = currState.countdown;
+
+			if (cd !== lastCountdownVal)
+			{
+				lastCountdownVal = cd;
+				window.dispatchEvent(new CustomEvent(EV.COUNTDOWN, { detail: { countdown: cd } }));
+			}
+		}
+	}));
+
+	unsubs.push(ChatService.on('game_over', (msg: any) =>
+	{
+		const p1Name = myPlayerNumber === 1 ? playerName : opponentName;
+		const p2Name = myPlayerNumber === 2 ? playerName : opponentName;
+		emitGameOver(msg.winner === 1 ? p1Name : p2Name);
+
+		if (inputTick)
+		{
+			clearInterval(inputTick);
+			inputTick = null;
+		}
+		window.removeEventListener('keyup'	, onKU);
+		window.removeEventListener('keydown', onKD);
+		window.removeEventListener(EV.OL_PLAYER_READY, onPlayerReady);
+	}));
+
+	unsubs.push(ChatService.on('opponent_disconnected', () =>
+	{
+		window.dispatchEvent(new CustomEvent(EV.OL_OPPONENT_LEFT));
+		doCleanup			();
+	}));
+
+	unsubs.push(ChatService.on('game_error', (msg: any) =>
+	{
+		console.error('[OnlineGame]', msg.message);
+
+		window.dispatchEvent
+		(
+			new CustomEvent('pong:online:error', { detail: { message: msg.message } })
+		);
 		doCleanup();
-	};
-	ws.onerror = () =>
+	}));
+
+	/* Forward tournament events that arrive during a game */
+	for (const tEvt of ['tournament_cancelled', 'tournament_bracket_update', 'tournament_finished', 'tournament_match_ready'] as const)
+	{
+		unsubs.push(ChatService.on(tEvt, (msg: any) =>
+		{
+			window.dispatchEvent(new CustomEvent(`pong:ws:${tEvt}`, { detail: msg }));
+		}));
+	}
+
+	unsubs.push(ChatService.on('disconnected', () =>
 	{
 		window.dispatchEvent
 		(
-			new CustomEvent(EV.OL_ERROR, { detail: { message: 'Connection failed' } })
+			new CustomEvent(EV.OL_ERROR, { detail: { message: 'Connection lost' } })
 		);
 		doCleanup();
-	};
+	}));
 
 	let cleanupFired = false;
 
@@ -951,7 +948,9 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 		window.removeEventListener('keydown', onKD);
 		window.removeEventListener(EV.OL_PLAYER_READY, onPlayerReady);
 
-		if (ws.readyState !== WebSocket.CLOSED && ws.readyState !== WebSocket.CLOSING) ws.close();
+		// Unsubscribe all ChatService listeners registered by this game session
+		for (const off of unsubs) off();
+		unsubs.length = 0;
 
 		if (!cleanupFired) {
 			cleanupFired = true;

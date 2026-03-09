@@ -53,6 +53,28 @@ export default async function wsRoutes(fastify) {
 			oldSocket.close(4001, 'Duplicate connection');
 		}
 
+		// Clean up stale player state before creating new player
+		const oldPlayer = pongPlayers.get(userId);
+		if (oldPlayer) {
+			// Remove from matchmaking queue
+			const idx = waitingPlayers.indexOf(oldPlayer);
+			if (idx !== -1) waitingPlayers.splice(idx, 1);
+
+			// Remove from any active room
+			if (oldPlayer.roomID) {
+				const room = gameRooms.get(oldPlayer.roomID) || pendingInviteRooms.get(oldPlayer.roomID);
+				if (room) {
+					room.removePlayer(oldPlayer.id);
+					if (room.isEmpty()) {
+						room.dispose();
+						gameRooms.delete(oldPlayer.roomID);
+						pendingInviteRooms.delete(oldPlayer.roomID);
+					}
+				}
+			}
+			pongPlayers.delete(userId);
+		}
+
 		connectedUsers.set(userId, socket);
 
 		const userInfo = getUserById(userId);
@@ -320,6 +342,32 @@ export default async function wsRoutes(fastify) {
 					// Check both regular game rooms and tournament/invite rooms
 					const room = gameRooms.get(player.roomID) || pendingInviteRooms.get(player.roomID);
 					if (room) {
+						// If game not yet active, check if this is a tournament match and forfeit
+						if (!room.isActive) {
+							const opponentPlayer = room.player1?.id === player.id ? room.player2 : room.player1;
+							if (opponentPlayer) {
+								// Find if this room belongs to a tournament match
+								for (const [tid, mgr] of activeTournaments) {
+									if (mgr.status !== 'active') continue;
+									for (const round of mgr.bracket) {
+										const match = round.find((m) => m.roomId === player.roomID && !m.played);
+										if (match) {
+											// Forfeit: opponent wins
+											const result = {
+												player1Id: parseInt(opponentPlayer.id),
+												player2Id: parseInt(player.id),
+												player1Score: 0,
+												player2Score: 0,
+												winnerId: parseInt(opponentPlayer.id),
+											};
+											room.onMatchResult?.(result);
+											console.log(`Tournament ${tid}: player ${player.id} forfeited match ${match.id}`);
+											break;
+										}
+									}
+								}
+							}
+						}
 						room.removePlayer(player.id);
 						if (room.isEmpty()) {
 							room.dispose();
@@ -330,7 +378,13 @@ export default async function wsRoutes(fastify) {
 				}
 			}
 			if (isActiveSocket) {
+				// Clean up pending rematches in both directions
 				pendingRematches.delete(userId);
+				for (const [key, val] of pendingRematches) {
+					if (val === userId) {
+						pendingRematches.delete(key);
+					}
+				}
 				updateUserStatus(userId, 'offline');
 
 				const onlineFriends = getOnlineFriends(userId);
@@ -390,8 +444,22 @@ function handleFindMatch(userId) {
 	}
 
 	if (waitingPlayers.length > 0) {
-		const opponent = waitingPlayers.shift();
-		createMatch(player, opponent);
+		// Find the first valid opponent (connected and not in a game)
+		let opponent = null;
+		while (waitingPlayers.length > 0) {
+			const candidate = waitingPlayers.shift();
+			const currentPlayer = pongPlayers.get(parseInt(candidate.id));
+			if (currentPlayer && currentPlayer === candidate && !candidate.roomID && candidate.socket?.readyState === 1) {
+				opponent = candidate;
+				break;
+			}
+		}
+		if (opponent) {
+			createMatch(player, opponent);
+		} else {
+			waitingPlayers.push(player);
+			console.log(`Player ${player.name} added to waiting list (${waitingPlayers.length} waiting)`);
+		}
 	} else {
 		waitingPlayers.push(player);
 		console.log(`Player ${player.name} added to waiting list (${waitingPlayers.length} waiting)`);

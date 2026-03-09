@@ -238,7 +238,7 @@ async function boot(): Promise<void> {
     });
 
     window.addEventListener('pong:game:cleanup', () => {
-      ChatService.connect();
+      // Game session ended — ChatService stays connected (no longer needs reconnect)
     });
 
     ChatService.on('tournament_started', () => {

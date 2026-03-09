@@ -122,6 +122,14 @@ type ChatEventType =
 	| 'game_invite_declined'
 	| 'pong_leave'
 	| 'pong_rematch_request'
+	// Game events (used by frontend-bridge)
+	| 'match_found'
+	| 'both_ready'
+	| 'game_state'
+	| 'game_over'
+	| 'opponent_disconnected'
+	| 'game_error'
+	// Tournament events
 	| 'tournament_created'
 	| 'tournament_invite'
 	| 'tournament_invite_accepted_self'
@@ -183,6 +191,13 @@ class ChatServiceClass {
 				if (data.type === 'game_invite_error') this.emit('error', (data as any).message as string);
 				if (data.type === 'pong_leave') this.emit('pong_leave', data);
 				if (data.type === 'pong_rematch_request') this.emit('pong_rematch_request', data);
+				// Game events (for online pong via frontend-bridge)
+				if (data.type === 'match_found') this.emit('match_found', data);
+				if (data.type === 'both_ready') this.emit('both_ready', data);
+				if (data.type === 'game_state') this.emit('game_state', data);
+				if (data.type === 'game_over') this.emit('game_over', data);
+				if (data.type === 'opponent_disconnected') this.emit('opponent_disconnected', data);
+				if (data.type === 'error') this.emit('game_error', data);
 				// Tournament events
 				if (data.type === 'tournament_created') this.emit('tournament_created', data);
 				if (data.type === 'tournament_invite') this.emit('tournament_invite', data);
@@ -286,6 +301,11 @@ class ChatServiceClass {
 
 	sendTournamentJoinMatch(tournamentId: number, matchId: string, roomId: string): void {
 		this._send({ type: 'tournament_join_match', tournamentId, matchId, roomId });
+	}
+
+	/** Send a raw JSON-serializable object over the WebSocket (used by game bridge). */
+	sendRaw(data: object): void {
+		this._send(data);
 	}
 
 	private _send(data: object): void {

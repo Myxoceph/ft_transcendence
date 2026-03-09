@@ -51,6 +51,25 @@ export default async function friendsRoutes(fastify) {
 				return { success: false, error: 'Already friends' };
 			}
 			if (status === 'pending') {
+				// Check direction: if they sent us a request, auto-accept it
+				const details = getFriendshipDetails(currentUserId, friendId);
+				if (details.status === 'request_received') {
+					acceptFriendRequest(currentUserId, friendId);
+
+					const ws = connectedUsers.get(friendId);
+					if (ws && ws.readyState === 1) {
+						const currentUser = getUserById(currentUserId);
+						ws.send(
+							JSON.stringify({
+								type: 'friend:accepted',
+								user_id: currentUserId,
+								username: currentUser?.username || request.user.email,
+							})
+						);
+					}
+
+					return { success: true, message: 'Friend request accepted' };
+				}
 				return { success: false, error: 'Friend request already sent' };
 			}
 
@@ -59,11 +78,12 @@ export default async function friendsRoutes(fastify) {
 
 				const ws = connectedUsers.get(friendId);
 				if (ws && ws.readyState === 1) {
+					const currentUser = getUserById(currentUserId);
 					ws.send(
 						JSON.stringify({
 							type: 'friend:request',
 							user_id: currentUserId,
-							username: request.user.username || request.user.email,
+							username: currentUser?.username || request.user.email,
 						})
 					);
 				}
@@ -155,8 +175,8 @@ export default async function friendsRoutes(fastify) {
 			const currentUserId = request.user.id;
 			const friendId = parseInt(request.params.userId, 10);
 
-			const status = checkFriendshipStatus(currentUserId, friendId);
-			if (status !== 'pending') {
+			const details = getFriendshipDetails(currentUserId, friendId);
+			if (details.status !== 'request_received') {
 				return { success: false, error: 'No pending friend request from this user' };
 			}
 
@@ -164,11 +184,12 @@ export default async function friendsRoutes(fastify) {
 
 			const ws = connectedUsers.get(friendId);
 			if (ws && ws.readyState === 1) {
+				const currentUser = getUserById(currentUserId);
 				ws.send(
 					JSON.stringify({
 						type: 'friend:accepted',
 						user_id: currentUserId,
-						username: request.user.username || request.user.email,
+						username: currentUser?.username || request.user.email,
 					})
 				);
 			}

@@ -31,8 +31,6 @@ export class GameState
 		this.paddle2Position = 0;
 
 		this.score = { player1: 0, player2: 0 };
-
-		this._pendingBallVelocity = this._getBallVelocity();
 	}
 
 	update(deltaTime, playerInput)

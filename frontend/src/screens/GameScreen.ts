@@ -127,9 +127,6 @@ export class GameScreen {
 		window.dispatchEvent(new CustomEvent('pong:stop'));
 		this.canvas = null;
 		this.element.remove();
-		if (state.get('gameMode') === 'online') {
-			ChatService.connect();
-		}
 	}
 
 	private showStartOverlay(): void {
@@ -198,8 +195,6 @@ export class GameScreen {
 		const score = state.get('score');
 
 		if (mode === 'online') {
-			ChatService.disconnect();
-
 			const playerName = state.get('authUser')?.username ?? 'Player';
 			const token = getToken() ?? '';
 			const inviteRoomId = state.get('inviteRoomId') ?? undefined;
@@ -237,7 +232,6 @@ export class GameScreen {
 			const { winner } = (e as CustomEvent<{ winner: string }>).detail;
 			this.gameHasEnded = true;
 			this.matchmakingOverlay?.remove();
-			ChatService.connect();
 			this.showVictoryScreen(winner);
 		};
 		window.addEventListener('pong:gameOver', this.pongGameOverHandler);

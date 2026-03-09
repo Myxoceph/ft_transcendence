@@ -36,7 +36,7 @@ await fastify.register(cors, {
 			return cb(null, true);
 		}
 
-		if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
+		if (origin.includes('localhost') || origin.includes('127.0.0.1') || origin.includes('[::1]')) {
 			return cb(null, true);
 		}
 		try {

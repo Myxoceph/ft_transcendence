@@ -15,7 +15,7 @@ setup:
 	fi
 	printf "Setting up directories and permissions...\n"
 	@mkdir -p $(DIR_CERTS)
-	@chmod 777 $(DIR_CERTS)
+	@chmod 755 $(DIR_CERTS)
 	printf "Directories created and permissions set.\n"
 	@if [ ! -f $(DIR_CERTS)/cert.pem ]; then \
 		printf "Generating SSL certificates...\n"; \
