@@ -13,7 +13,7 @@ const authenticator = {
 };
 
 export default async function twoFARoutes(fastify) {
-	fastify.post('/2fa/setup', { preHandler: [fastify.authGuard] }, async (request, reply) => {
+	fastify.post('/2fa/setup', { preHandler: [fastify.authGuard] }, async (request) => {
 		const userId = request.user.id;
 		const user = getUserById(userId);
 
@@ -44,7 +44,7 @@ export default async function twoFARoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const { code } = request.body;
 			const userId = request.user.id;
 			const secret = get2FASecret(userId);
@@ -78,7 +78,7 @@ export default async function twoFARoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const { code } = request.body;
 			const userId = request.user.id;
 			const secret = get2FASecret(userId);
@@ -112,7 +112,7 @@ export default async function twoFARoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const { tempToken, code } = request.body;
 
 			let payload;

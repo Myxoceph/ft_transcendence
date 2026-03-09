@@ -29,7 +29,7 @@ export default async function friendsRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const currentUserId = request.user.id;
 			const friendId = parseInt(request.params.userId, 10);
 
@@ -151,7 +151,7 @@ export default async function friendsRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const currentUserId = request.user.id;
 			const friendId = parseInt(request.params.userId, 10);
 
@@ -215,7 +215,7 @@ export default async function friendsRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const currentUserId = request.user.id;
 			const blockedUserId = parseInt(request.params.userId, 10);
 

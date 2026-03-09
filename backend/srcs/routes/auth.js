@@ -18,7 +18,7 @@ export default async function authRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const { email, password } = request.body;
 
 			const existing = getUserByEmail(email);
@@ -58,7 +58,7 @@ export default async function authRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const { email, password } = request.body;
 
 			const user = getUserByEmail(email);
