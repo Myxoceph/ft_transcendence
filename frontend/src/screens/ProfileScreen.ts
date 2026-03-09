@@ -22,6 +22,7 @@ export class ProfileScreen {
 	private mode: ProfileMode = 'edit';
 	private _unsubI18n: (() => void) | null = null;
 	private _container: HTMLElement | null = null;
+	private _keyHandler: ((e: KeyboardEvent) => void) | null = null;
 
 	constructor(router: Router) {
 		this.router = router;
@@ -90,27 +91,41 @@ export class ProfileScreen {
 		}
 
 		if (this.mode === 'edit') {
-			const backBtn = document.createElement('button');
-			backBtn.textContent = i18n.t('profile_back');
-			backBtn.className = [
-				'w-full py-2 font-pixel text-[9px] uppercase tracking-widest',
-				'text-purple-600 border-4 border-purple-900 bg-transparent',
-				'hover:text-purple-300 hover:border-purple-700',
-				'transition-all duration-150 cursor-pointer focus:outline-none',
-			].join(' ');
-			backBtn.addEventListener('click', () => this.router.navigate('/menu'));
-			card.appendChild(backBtn);
+			const backBtn = new Button({
+				text: i18n.t('profile_back'),
+				shortcut: '[ESC]',
+				onClick: () => this.router.navigate('/menu'),
+				fullWidth: true,
+				variant: 'secondary',
+				id: 'profile-back-btn',
+			});
+			card.appendChild(backBtn.render());
 		}
 
 		this.element.appendChild(card);
 		container.appendChild(this.element);
 
+		if (this.mode === 'edit') {
+			this._keyHandler = (e: KeyboardEvent) => {
+				if (e.key === 'Escape') this.router.navigate('/menu');
+			};
+			window.addEventListener('keydown', this._keyHandler);
+		}
+
 		this._unsubI18n = i18n.on(() => {
+			if (this._keyHandler) {
+				window.removeEventListener('keydown', this._keyHandler);
+				this._keyHandler = null;
+			}
 			if (this._container) this.mount(this._container);
 		});
 	}
 
 	unmount(): void {
+		if (this._keyHandler) {
+			window.removeEventListener('keydown', this._keyHandler);
+			this._keyHandler = null;
+		}
 		this._unsubI18n?.();
 		this._unsubI18n = null;
 		this.element.innerHTML = '';

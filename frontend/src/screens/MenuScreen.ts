@@ -394,7 +394,6 @@ export class MenuScreen {
 		this.cancelAnim = animLoop((dt) => {
 			if (!this.canvas || !ctx) return;
 			ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-
 			for (const star of this.stars) {
 				star.update(dt, this.canvas!.width, this.canvas!.height);
 				star.draw(ctx);
