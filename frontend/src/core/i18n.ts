@@ -176,6 +176,12 @@ export interface Translations {
 	tournament_error: string;
 	tournament_failed_friends: string;
 	tournament_invited: string;
+	tournament_history_title: string;
+	tournament_history_empty: string;
+	tournament_history_error: string;
+	tournament_history_winner: string;
+	tournament_history_finished: string;
+	tournament_history_active: string;
 
 	tfa_section: string;
 	tfa_enabled: string;
@@ -410,6 +416,12 @@ const en: Translations = {
 	tournament_error: 'ERROR',
 	tournament_failed_friends: 'Failed to load friends',
 	tournament_invited: 'INVITED...',
+	tournament_history_title: 'PAST TOURNAMENTS',
+	tournament_history_empty: 'No tournament history yet',
+	tournament_history_error: 'Failed to load tournament history',
+	tournament_history_winner: 'WINNER',
+	tournament_history_finished: 'FINISHED',
+	tournament_history_active: 'ACTIVE',
 
 	tfa_section: 'TWO-FACTOR AUTH (2FA)',
 	tfa_enabled: '✓ 2FA ENABLED',
@@ -645,6 +657,12 @@ const tr: Translations = {
 	tournament_error: 'HATA',
 	tournament_failed_friends: 'Arkadaşlar yüklenemedi',
 	tournament_invited: 'DAVETLİ...',
+	tournament_history_title: 'GEÇMİŞ TURNUVALAR',
+	tournament_history_empty: 'Henüz turnuva geçmişi yok',
+	tournament_history_error: 'Turnuva geçmişi yüklenemedi',
+	tournament_history_winner: 'KAZANAN',
+	tournament_history_finished: 'BİTTİ',
+	tournament_history_active: 'AKTİF',
 
 	tfa_section: 'İKİ FAKTÖRLÜ DOĞRULAMA (2FA)',
 	tfa_enabled: '✓ 2FA AKTİF',
@@ -879,6 +897,12 @@ const fr: Translations = {
 	tournament_error: 'ERREUR',
 	tournament_failed_friends: 'Impossible de charger les amis',
 	tournament_invited: 'INVITÉ...',
+	tournament_history_title: 'TOURNOIS PASSÉS',
+	tournament_history_empty: 'Aucun historique de tournoi',
+	tournament_history_error: 'Impossible de charger l\'historique des tournois',
+	tournament_history_winner: 'GAGNANT',
+	tournament_history_finished: 'TERMINÉ',
+	tournament_history_active: 'ACTIF',
 
 	tfa_section: 'DOUBLE AUTHENTIFICATION (2FA)',
 	tfa_enabled: '✓ 2FA ACTIVÉE',
