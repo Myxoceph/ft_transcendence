@@ -36,7 +36,7 @@ export default async function authRoutes(fastify) {
 			});
 
 			const token = jwt.sign({ id: result.lastInsertRowid, email }, process.env.JWT_SECRET, {
-				expiresIn: '1h',
+				expiresIn: '24h',
 			});
 
 			return { token };
@@ -81,7 +81,7 @@ export default async function authRoutes(fastify) {
 			}
 
 			const token = jwt.sign({ id: user.id, email: user.email }, process.env.JWT_SECRET, {
-				expiresIn: '1h',
+				expiresIn: '24h',
 			});
 
 			return { token };

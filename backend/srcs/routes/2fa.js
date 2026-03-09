@@ -137,7 +137,7 @@ export default async function twoFARoutes(fastify) {
 			}
 
 			const token = jwt.sign({ id: payload.id, email: payload.email }, process.env.JWT_SECRET, {
-				expiresIn: '1h',
+				expiresIn: '24h',
 			});
 
 			return { token };

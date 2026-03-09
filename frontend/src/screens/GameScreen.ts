@@ -755,6 +755,7 @@ export class GameScreen {
 				onClick: () => {
 					overlay.remove();
 					state.set('isPaused', false);
+					state.set('tournamentMatch', null);
 					this.router.navigate('/tournament/online');
 				},
 				variant: 'primary',

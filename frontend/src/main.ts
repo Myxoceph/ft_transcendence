@@ -192,16 +192,20 @@ async function boot(): Promise<void> {
     });
 
     ChatService.on('tournament_bracket_update', (data: any) => {
-      state.set('onlineTournament', (data as any).tournament);
-      const path = router.getCurrentPath();
-      if (path !== '/tournament/online' && path !== '/game') {
-        router.navigate('/tournament/online');
+      const incoming = (data as any).tournament;
+      const current = state.get('onlineTournament');
+      if (!current || incoming?.id === current.id) {
+        state.set('onlineTournament', incoming);
+        const path = router.getCurrentPath();
+        if (path !== '/tournament/online' && path !== '/game') {
+          router.navigate('/tournament/online');
+        }
       }
     });
 
     ChatService.on('tournament_finished', (data: any) => {
       const t = state.get('onlineTournament');
-      if (t) state.set('onlineTournament', { ...t, finished: true, champion: (data as any).champion, championUsername: (data as any).championUsername, status: 'finished' });
+      if (t && (data as any).tournamentId === t.id) state.set('onlineTournament', { ...t, finished: true, champion: (data as any).champion, championUsername: (data as any).championUsername, status: 'finished' });
     });
 
     window.addEventListener('pong:ws:tournament_bracket_update', (e: Event) => {
@@ -212,8 +216,10 @@ async function boot(): Promise<void> {
     window.addEventListener('pong:ws:tournament_finished', (e: Event) => {
       const data = (e as CustomEvent).detail;
       const t = state.get('onlineTournament');
-      if (t) state.set('onlineTournament', { ...t, finished: true, champion: data.champion, championUsername: data.championUsername, status: 'finished' });
-      showTournamentChampionToast(data.championUsername);
+      if (t && (data.tournamentId == null || data.tournamentId === t.id)) {
+        state.set('onlineTournament', { ...t, finished: true, champion: data.champion, championUsername: data.championUsername, status: 'finished' });
+        showTournamentChampionToast(data.championUsername);
+      }
     });
 
     window.addEventListener('pong:ws:tournament_match_ready', (e: Event) => {
@@ -229,6 +235,10 @@ async function boot(): Promise<void> {
 
     window.addEventListener('pong:ws:tournament_cancelled', () => {
       state.set('onlineTournament', null);
+    });
+
+    window.addEventListener('pong:game:cleanup', () => {
+      ChatService.connect();
     });
 
     ChatService.on('tournament_started', () => {

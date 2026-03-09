@@ -37,9 +37,6 @@ await fastify.register(cors, {
 			return cb(null, true);
 		}
 
-		const allowed = (process.env.FRONTEND_URL ?? 'https://localhost:4000');
-		if (origin === allowed) return cb(null, true);
-
 		if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
 			return cb(null, true);
 		}
