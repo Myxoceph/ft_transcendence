@@ -25,7 +25,7 @@ export default async function statsRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const targetId = Number(request.params.id);
 
 			const user = getUserById(targetId);
@@ -50,7 +50,7 @@ export default async function statsRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const targetId = Number(request.params.id);
 
 			const user = getUserById(targetId);
@@ -80,7 +80,7 @@ export default async function statsRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const targetId = Number(request.params.id);
 			const user = getUserById(targetId);
 			if (!user) {

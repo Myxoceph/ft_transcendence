@@ -8,7 +8,6 @@ import multipart from '@fastify/multipart';
 import websocket from '@fastify/websocket';
 import staticFiles from '@fastify/static';
 import { authGuard } from './plugins/auth.js';
-import './db/migrate.js';
 import wsRoutes from './routes/ws.js';
 import authRoutes from './routes/auth.js';
 import googleAuthRoutes from './routes/google-auth.js';

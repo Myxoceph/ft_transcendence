@@ -1,13 +1,6 @@
 {
-  "name": "ft-transcendence-frontend",
-  "version": "1.0.0",
-  "type": "module",
-  "description": "ft_transcendence UI shell — retro pixel Pong frontend",
   "scripts": {
-    "build": "tsc",
-    "watch": "tsc --watch",
-    "lint": "eslint src/**/*.ts",
-    "format": "prettier --write src/**/*.ts"
+    "build": "tsc"
   },
   "devDependencies": {
     "typescript": "^5.4.0",
