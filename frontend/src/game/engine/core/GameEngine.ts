@@ -48,12 +48,20 @@ export class GameEngine
 		this.initializeEngine	();
 	}
 
+	private resizeObserver: ResizeObserver | null = null;
+
 	private initializeEngine	(): void
 	{
 		window.addEventListener('resize', () =>
 		{
 			this.engine.resize();
 		});
+
+		this.resizeObserver = new ResizeObserver(() =>
+		{
+			this.engine.resize();
+		});
+		this.resizeObserver.observe(this.canvas);
 	}
 
 	public getEngine(): Engine
@@ -122,6 +130,9 @@ export class GameEngine
 	public dispose(): void
 	{
 		this.gameLoop.stop	();
+
+		this.resizeObserver?.disconnect();
+		this.resizeObserver = null;
 
 		this.updateCallbacks = [];
 

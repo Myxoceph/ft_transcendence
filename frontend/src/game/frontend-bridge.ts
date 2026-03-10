@@ -807,15 +807,11 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 					{
 						touchControlsInstance?.dispose();
 
-						const isP1 = myPlayerNumber === 1;
-
 						touchControlsInstance = new TouchControls
 						([
 							{
 								position: 'bot',
-								config	: isP1
-							? { leftKey: 'a', leftCode: 'KeyA', rightKey: 'd', rightCode: 'KeyD' }
-							: { leftKey: 'd', leftCode: 'KeyD', rightKey: 'a', rightCode: 'KeyA' },
+								config	: { leftKey: 'a', leftCode: 'KeyA', rightKey: 'd', rightCode: 'KeyD' }
 							},
 						]);
 

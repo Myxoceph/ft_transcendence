@@ -50,6 +50,32 @@ export default async function wsRoutes(fastify) {
 
 		if (connectedUsers.has(userId)) {
 			const oldSocket = connectedUsers.get(userId);
+
+			// Clean up old player's game state BEFORE replacing
+			const oldPlayer = pongPlayers.get(userId);
+			if (oldPlayer) {
+				// Remove from waiting queue
+				const idx = waitingPlayers.indexOf(oldPlayer);
+				if (idx !== -1) {
+					waitingPlayers.splice(idx, 1);
+					console.log(`Removed stale player ${userId} from waiting queue on reconnect`);
+				}
+
+				// Remove from game room
+				if (oldPlayer.roomID) {
+					const room = gameRooms.get(oldPlayer.roomID) || pendingInviteRooms.get(oldPlayer.roomID);
+					if (room) {
+						room.removePlayer(oldPlayer.id);
+						if (room.isEmpty()) {
+							room.dispose();
+							gameRooms.delete(oldPlayer.roomID);
+							pendingInviteRooms.delete(oldPlayer.roomID);
+						}
+					}
+				}
+				pongPlayers.delete(userId);
+			}
+
 			oldSocket.close(4001, 'Duplicate connection');
 		}
 
@@ -389,8 +415,26 @@ function handleFindMatch(userId) {
 		return;
 	}
 
-	if (waitingPlayers.length > 0) {
-		const opponent = waitingPlayers.shift();
+	// Purge any stale players (disconnected sockets) from waiting queue
+	for (let i = waitingPlayers.length - 1; i >= 0; i--) {
+		if (!waitingPlayers[i].isConnected()) {
+			console.log(`Purging stale player ${waitingPlayers[i].name} from waiting queue`);
+			waitingPlayers.splice(i, 1);
+		}
+	}
+
+	// Find a valid opponent with an active connection
+	let opponent = null;
+	while (waitingPlayers.length > 0) {
+		const candidate = waitingPlayers.shift();
+		if (candidate.isConnected() && !candidate.roomID) {
+			opponent = candidate;
+			break;
+		}
+		console.log(`Skipped stale/busy player ${candidate.name} during matchmaking`);
+	}
+
+	if (opponent) {
 		createMatch(player, opponent);
 	} else {
 		waitingPlayers.push(player);
@@ -550,7 +594,7 @@ function createMatch(player1, player2) {
 }
 
 function cleanupRoom(roomId) {
-	const room = gameRooms.get(roomId);
+	const room = gameRooms.get(roomId) || pendingInviteRooms.get(roomId);
 	if (!room) return;
 
 	for (const player of [room.player1, room.player2]) {
@@ -563,6 +607,7 @@ function cleanupRoom(roomId) {
 
 	room.dispose();
 	gameRooms.delete(roomId);
+	pendingInviteRooms.delete(roomId);
 
 	console.log(`Room ${roomId} cleaned up`);
 }
