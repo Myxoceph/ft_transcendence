@@ -807,8 +807,6 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 					{
 						touchControlsInstance?.dispose();
 
-						const isP1 = myPlayerNumber === 1;
-
 						touchControlsInstance = new TouchControls
 						([
 							{
