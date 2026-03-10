@@ -24,6 +24,8 @@ const pendingInviteRooms = new Map();
 const pendingRematches = new Map();
 
 const activeTournaments = new Map();
+const recentlyFinishedTournaments = new Map();
+const FINISHED_TOURNAMENT_TTL_MS = 10 * 60 * 1000;
 
 export default async function wsRoutes(fastify) {
 	fastify.decorate('websocketClients', connectedUsers);
@@ -48,6 +50,32 @@ export default async function wsRoutes(fastify) {
 
 		if (connectedUsers.has(userId)) {
 			const oldSocket = connectedUsers.get(userId);
+
+			// Clean up old player's game state BEFORE replacing
+			const oldPlayer = pongPlayers.get(userId);
+			if (oldPlayer) {
+				// Remove from waiting queue
+				const idx = waitingPlayers.indexOf(oldPlayer);
+				if (idx !== -1) {
+					waitingPlayers.splice(idx, 1);
+					console.log(`Removed stale player ${userId} from waiting queue on reconnect`);
+				}
+
+				// Remove from game room
+				if (oldPlayer.roomID) {
+					const room = gameRooms.get(oldPlayer.roomID) || pendingInviteRooms.get(oldPlayer.roomID);
+					if (room) {
+						room.removePlayer(oldPlayer.id);
+						if (room.isEmpty()) {
+							room.dispose();
+							gameRooms.delete(oldPlayer.roomID);
+							pendingInviteRooms.delete(oldPlayer.roomID);
+						}
+					}
+				}
+				pongPlayers.delete(userId);
+			}
+
 			oldSocket.close(4001, 'Duplicate connection');
 		}
 
@@ -103,6 +131,31 @@ export default async function wsRoutes(fastify) {
 					}));
 				} catch (_) { /* ignore */ }
 				break;
+			}
+		}
+
+		const inNewActiveTournament = [...activeTournaments.values()].some(
+			(mgr) => mgr.status === 'active' && mgr.participants.has(userId)
+		);
+		if (!inNewActiveTournament) {
+			// Iterate newest-first so the most recent finished tournament is found first
+			const ftEntries = [...recentlyFinishedTournaments.entries()].reverse();
+			for (const [, ft] of ftEntries) {
+				if (ft.participantIds.has(userId)) {
+					try {
+						socket.send(JSON.stringify({
+							type: 'tournament_bracket_update',
+							tournament: ft.tournament,
+						}));
+						socket.send(JSON.stringify({
+							type: 'tournament_finished',
+							tournamentId: ft.tournamentId,
+							champion: ft.champion,
+							championUsername: ft.championUsername,
+						}));
+					} catch (_) { /* ignore */ }
+					break;
+				}
 			}
 		}
 
@@ -362,8 +415,26 @@ function handleFindMatch(userId) {
 		return;
 	}
 
-	if (waitingPlayers.length > 0) {
-		const opponent = waitingPlayers.shift();
+	// Purge any stale players (disconnected sockets) from waiting queue
+	for (let i = waitingPlayers.length - 1; i >= 0; i--) {
+		if (!waitingPlayers[i].isConnected()) {
+			console.log(`Purging stale player ${waitingPlayers[i].name} from waiting queue`);
+			waitingPlayers.splice(i, 1);
+		}
+	}
+
+	// Find a valid opponent with an active connection
+	let opponent = null;
+	while (waitingPlayers.length > 0) {
+		const candidate = waitingPlayers.shift();
+		if (candidate.isConnected() && !candidate.roomID) {
+			opponent = candidate;
+			break;
+		}
+		console.log(`Skipped stale/busy player ${candidate.name} during matchmaking`);
+	}
+
+	if (opponent) {
 		createMatch(player, opponent);
 	} else {
 		waitingPlayers.push(player);
@@ -523,7 +594,7 @@ function createMatch(player1, player2) {
 }
 
 function cleanupRoom(roomId) {
-	const room = gameRooms.get(roomId);
+	const room = gameRooms.get(roomId) || pendingInviteRooms.get(roomId);
 	if (!room) return;
 
 	for (const player of [room.player1, room.player2]) {
@@ -536,6 +607,7 @@ function cleanupRoom(roomId) {
 
 	room.dispose();
 	gameRooms.delete(roomId);
+	pendingInviteRooms.delete(roomId);
 
 	console.log(`Room ${roomId} cleaned up`);
 }
@@ -728,9 +800,9 @@ function handleTournamentStart(userId, tournamentId) {
 		);
 		return;
 	}
-	if (manager.participantCount < 2) {
+	if (manager.participantCount !== manager.size) {
 		socket?.send(
-			JSON.stringify({ type: 'tournament_error', message: 'Need at least 2 players to start' })
+			JSON.stringify({ type: 'tournament_error', message: `Need exactly ${manager.size} players to start (currently ${manager.participantCount})` })
 		);
 		return;
 	}
@@ -832,11 +904,23 @@ function handleTournamentMatchResult(tournamentId, matchId, result) {
 
 	if (manager.finished) {
 		const champion = manager.champion;
+		const championUsername = manager.participants.get(champion)?.username ?? 'Unknown';
+		const finishedTournamentData = {
+			tournamentId: manager.id,
+			champion,
+			championUsername,
+			tournament: manager.toPublicJSON(),
+			participantIds: new Set(manager.participants.keys()),
+			expiry: Date.now() + FINISHED_TOURNAMENT_TTL_MS,
+		};
+		recentlyFinishedTournaments.set(manager.id, finishedTournamentData);
+		setTimeout(() => recentlyFinishedTournaments.delete(manager.id), FINISHED_TOURNAMENT_TTL_MS);
+
 		broadcastToTournament(manager, {
 			type: 'tournament_finished',
 			tournamentId: manager.id,
 			champion,
-			championUsername: manager.participants.get(champion)?.username ?? 'Unknown',
+			championUsername,
 		});
 		try {
 			dbFinishTournament(manager.id, champion);

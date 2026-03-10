@@ -8,7 +8,6 @@ import multipart from '@fastify/multipart';
 import websocket from '@fastify/websocket';
 import staticFiles from '@fastify/static';
 import { authGuard } from './plugins/auth.js';
-import './db/migrate.js';
 import wsRoutes from './routes/ws.js';
 import authRoutes from './routes/auth.js';
 import googleAuthRoutes from './routes/google-auth.js';
@@ -36,9 +35,6 @@ await fastify.register(cors, {
 		if (!origin) {
 			return cb(null, true);
 		}
-
-		const allowed = (process.env.FRONTEND_URL ?? 'https://localhost:4000');
-		if (origin === allowed) return cb(null, true);
 
 		if (origin.includes('localhost') || origin.includes('127.0.0.1')) {
 			return cb(null, true);

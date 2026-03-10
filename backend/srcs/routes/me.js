@@ -30,7 +30,7 @@ export default async function meRoutes(fastify) {
 		{
 			preHandler: fastify.authGuard,
 		},
-		async (request, reply) => {
+		async (request) => {
 			const userId = request.user.id;
 
 			const user = getUserById(userId);
@@ -83,7 +83,7 @@ export default async function meRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const userId = request.user.id;
 			const { username } = request.body;
 
@@ -134,7 +134,7 @@ export default async function meRoutes(fastify) {
 		{
 			preHandler: fastify.authGuard,
 		},
-		async (request, reply) => {
+		async (request) => {
 			const userId = request.user.id;
 
 			const data = await request.file();
@@ -197,7 +197,7 @@ export default async function meRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const userId = request.user.id;
 			const { email } = request.body;
 
@@ -244,7 +244,7 @@ export default async function meRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const userId = request.user.id;
 			const { currentPassword, newPassword } = request.body;
 

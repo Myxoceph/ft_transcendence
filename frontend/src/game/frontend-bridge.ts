@@ -140,14 +140,9 @@ interface BootResult
 
 function bootEngine(mobileAlpha = Math.PI): BootResult | null
 {
-	const canvas = document.getElementById(CANVAS_ID) as HTMLCanvasElement | null;
-	if  (!canvas)
-	{
-		console.error('[PongBridge] #GameCanvas not found!');
-		return null;
-	}
+	let engine : GameEngine;
 
-	const engine		= new GameEngine	({ canvasId: CANVAS_ID, antialias: true, targetFPS: TARGET_FPS });
+	engine		= new GameEngine	({ canvasId: CANVAS_ID, antialias: true, targetFPS: TARGET_FPS });
 
 	engineInstance		= engine;
 
@@ -161,7 +156,7 @@ function bootEngine(mobileAlpha = Math.PI): BootResult | null
 	else
 		sceneManager.setupDefaultCamera			();
 
-	return { engine, sceneManager, scene: sceneManager.getScene(), mobile, canvas };
+	return { engine, sceneManager, scene: sceneManager.getScene(), mobile, canvas: engine.getCanvas() };
 }
 
 // ─── Send score to UI ────────────────────────────────────────────────────────
@@ -404,8 +399,6 @@ function initGame(
 				true
 			)
 		);
-
-		entity.addComponent(new VelocityComponent());
 
 		return entity;
 	}
@@ -665,7 +658,7 @@ function initGame(
 
 	isInitialized = true;
 
-	console.log(`[PongBridge] ▶ Oyun başladı: ${player1Name} vs ${player2Name}`);
+	console.log(`[PongBridge] ▶ Game started: ${player1Name} vs ${player2Name}`);
 }
 
 // ─── Online Mode ─────────────────────────────────────────────────────────────
@@ -814,15 +807,11 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 					{
 						touchControlsInstance?.dispose();
 
-						const isP1 = myPlayerNumber === 1;
-
 						touchControlsInstance = new TouchControls
 						([
 							{
 								position: 'bot',
-								config	: isP1
-							? { leftKey: 'a', leftCode: 'KeyA', rightKey: 'd', rightCode: 'KeyD' }
-							: { leftKey: 'd', leftCode: 'KeyD', rightKey: 'a', rightCode: 'KeyA' },
+								config	: { leftKey: 'a', leftCode: 'KeyA', rightKey: 'd', rightCode: 'KeyD' }
 							},
 						]);
 
@@ -912,6 +901,9 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 					break ;
 
 				case 'tournament_cancelled':
+				case 'tournament_bracket_update':
+				case 'tournament_finished':
+				case 'tournament_match_ready':
 					window.dispatchEvent(new CustomEvent(`pong:ws:${msg.type}`, { detail: msg }));
 					break ;
 			}
@@ -935,6 +927,8 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 		doCleanup();
 	};
 
+	let cleanupFired = false;
+
 	function doCleanup()
 	{
 		if (inputTick)
@@ -947,6 +941,11 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 		window.removeEventListener(EV.OL_PLAYER_READY, onPlayerReady);
 
 		if (ws.readyState !== WebSocket.CLOSED && ws.readyState !== WebSocket.CLOSING) ws.close();
+
+		if (!cleanupFired) {
+			cleanupFired = true;
+			window.dispatchEvent(new CustomEvent('pong:game:cleanup'));
+		}
 	}
 
 	onlineWsCleanup = doCleanup;
@@ -956,7 +955,7 @@ function initOnlineGame(playerName: string, token: string, inviteRoomId?: string
 
 	isInitialized = true;
 
-	console.log(`[PongBridge] 🌐 Online oyun: ${playerName}`);
+	console.log(`[PongBridge] 🌐 Online game: ${playerName}`);
 }
 
 // ─── UI Event ────────────────────────────────────────────────────────────────
@@ -1005,4 +1004,4 @@ window.addEventListener(EV.RESUME, () =>
 
 window.addEventListener(EV.STOP, resetSession);
 
-console.log('[PongBridge] Hazır — pong:start eventi bekleniyor.');
+console.log('[PongBridge] Ready — waiting for pong:start event.');

@@ -9,7 +9,7 @@ import { ProfileScreen } from './screens/ProfileScreen.js';
 import { ChatScreen } from './screens/ChatScreen.js';
 import { isLoggedIn, apiGetMe, clearToken, apiGetUnreadCount, apiGetFriendRequests } from './utils/api.js';
 import { ChatService } from './utils/ChatService.js';
-import type { GameInviteEvent, GameInviteStartEvent, GameInviteDeclinedEvent, TournamentInviteEvent, TournamentMatchReadyEvent } from './utils/ChatService.js';
+import type { GameInviteEvent, GameInviteStartEvent, GameInviteDeclinedEvent, TournamentInviteEvent } from './utils/ChatService.js';
 import { i18n } from './core/i18n.js';
 import type { Locale } from './core/i18n.js';
 import { escapeHtml } from './utils/dom.js';
@@ -177,13 +177,13 @@ async function boot(): Promise<void> {
       showTournamentInviteToast(data);
     });
 
-    ChatService.on<TournamentMatchReadyEvent>('tournament_match_ready', (data) => {
+    ChatService.on('tournament_match_ready', (data: any) => {
       state.set('tournamentMatch', {
-        tournamentId: data.tournamentId,
-        matchId:      data.matchId,
-        roomId:       data.roomId,
-        opponentId:   data.opponentId,
-        opponentName: data.opponentName,
+        tournamentId: (data as any).tournamentId,
+        matchId:      (data as any).matchId,
+        roomId:       (data as any).roomId,
+        opponentId:   (data as any).opponentId,
+        opponentName: (data as any).opponentName,
       });
 
       if (router.getCurrentPath() !== '/tournament/online') {
@@ -192,16 +192,16 @@ async function boot(): Promise<void> {
     });
 
     ChatService.on('tournament_bracket_update', (data: any) => {
-      state.set('onlineTournament', (data as any).tournament);
-      const path = router.getCurrentPath();
-      if (path !== '/tournament/online' && path !== '/game') {
-        router.navigate('/tournament/online');
+      const incoming = (data as any).tournament;
+      const current = state.get('onlineTournament');
+      if (!current || incoming?.id === current.id) {
+        state.set('onlineTournament', incoming);
       }
     });
 
     ChatService.on('tournament_finished', (data: any) => {
       const t = state.get('onlineTournament');
-      if (t) state.set('onlineTournament', { ...t, finished: true, champion: (data as any).champion, championUsername: (data as any).championUsername, status: 'finished' });
+      if (t && (data as any).tournamentId === t.id) state.set('onlineTournament', { ...t, finished: true, champion: (data as any).champion, championUsername: (data as any).championUsername, status: 'finished' });
     });
 
     window.addEventListener('pong:ws:tournament_bracket_update', (e: Event) => {
@@ -212,8 +212,9 @@ async function boot(): Promise<void> {
     window.addEventListener('pong:ws:tournament_finished', (e: Event) => {
       const data = (e as CustomEvent).detail;
       const t = state.get('onlineTournament');
-      if (t) state.set('onlineTournament', { ...t, finished: true, champion: data.champion, championUsername: data.championUsername, status: 'finished' });
-      showTournamentChampionToast(data.championUsername);
+      if (t && (data.tournamentId == null || data.tournamentId === t.id)) {
+        state.set('onlineTournament', { ...t, finished: true, champion: data.champion, championUsername: data.championUsername, status: 'finished' });
+      }
     });
 
     window.addEventListener('pong:ws:tournament_match_ready', (e: Event) => {
@@ -229,6 +230,10 @@ async function boot(): Promise<void> {
 
     window.addEventListener('pong:ws:tournament_cancelled', () => {
       state.set('onlineTournament', null);
+    });
+
+    window.addEventListener('pong:game:cleanup', () => {
+      ChatService.connect();
     });
 
     ChatService.on('tournament_started', () => {
@@ -403,47 +408,6 @@ function showFriendRequestToast(): void {
   });
   document.body.appendChild(toast);
   setTimeout(() => toast.remove(), 6000);
-}
-
-function showTournamentChampionToast(championUsername: string): void {
-  const existing = document.getElementById('tournament-champion-toast');
-  existing?.remove();
-
-  const toast = document.createElement('div');
-  toast.id = 'tournament-champion-toast';
-  toast.className = [
-    'fixed top-6 left-1/2 -translate-x-1/2 z-[9999]',
-    'bg-[#1a0d2e] border-4 border-yellow-500',
-    'shadow-[0_0_40px_rgba(234,179,8,0.6)]',
-    'p-4 flex flex-col items-center gap-2',
-  ].join(' ');
-  toast.innerHTML = `
-    <div class="text-2xl">🏆</div>
-    <div class="font-pixel text-[8px] text-yellow-400 tracking-widest uppercase">Tournament Champion</div>
-    <div class="font-pixel text-sm text-yellow-200 tracking-widest uppercase">${escapeHtml(championUsername)}</div>
-    <div class="font-pixel text-[7px] text-yellow-700 tracking-widest">Return to tournament to see results</div>
-  `;
-  const trophy = document.createElement('div');
-  trophy.className = 'text-2xl';
-  trophy.textContent = '🏆';
-  toast.appendChild(trophy);
-
-  const champLabel = document.createElement('div');
-  champLabel.className = 'font-pixel text-[8px] text-yellow-400 tracking-widest uppercase';
-  champLabel.textContent = i18n.t('tournament_champion_label');
-  toast.appendChild(champLabel);
-
-  const champName = document.createElement('div');
-  champName.className = 'font-pixel text-sm text-yellow-200 tracking-widest uppercase';
-  champName.textContent = championUsername;
-  toast.appendChild(champName);
-
-  const champHint = document.createElement('div');
-  champHint.className = 'font-pixel text-[7px] text-yellow-700 tracking-widest';
-  champHint.textContent = i18n.t('invite_champion_results');
-  toast.appendChild(champHint);
-  document.body.appendChild(toast);
-  setTimeout(() => toast.remove(), 8000);
 }
 
 let _tournamentInviteToast: HTMLDivElement | null = null;

@@ -27,7 +27,7 @@ export default async function messagesRoutes(fastify) {
 				},
 			},
 		},
-		async (request, reply) => {
+		async (request) => {
 			const currentUserId = request.user.id;
 			const otherUserId = parseInt(request.params.userId, 10);
 			const { limit = 50, offset = 0 } = request.query;
